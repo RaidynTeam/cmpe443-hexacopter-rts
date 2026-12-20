@@ -1,16 +1,8 @@
-"""Real-time simulation engine: the periodic task that advances the model.
-
-Owner: Integration / real-time core.
-
-Runs in its own thread. Every dt_control it reads the latest pilot command
-(or the PID output in auto mode), turns it into rotor speeds, and integrates
-the model in dt_model sub-steps. It publishes a copy of the state for the
-visualization, which reads it every dt_visualization (0.05 s).
-It also measures period jitter and deadline misses for the report.
-"""
-from __future__ import annotations
-
-import threading
+"""Periodic simulation worker. All times are in seconds."""
+from copy import deepcopy
+from math import isclose, isfinite
+from threading import Event, Lock, RLock, Thread
+from time import perf_counter, sleep
 
 from hexacopter.common.history import StateHistory
 from hexacopter.common.params import HexacopterParams
@@ -18,33 +10,129 @@ from hexacopter.common.types import HexacopterState, PilotCommand, SimulationCon
 
 
 class SimulationEngine:
-    def __init__(self, params: HexacopterParams, config: SimulationConfig):
-        self.params = params
-        self.config = config
+    def __init__(self, params: HexacopterParams, config: SimulationConfig,
+                 *, controller=None, step=None):
         self.history = StateHistory(size=10)
-        self._lock = threading.Lock()
-        self._state = config.initial_state()
-        self._command = PilotCommand()
+        self._lock = Lock()
+        self._lifecycle = RLock()
+        self._stop = Event()
+        self._thread = None
+        self._controller = controller
+        self._step = step
+        self.reset(params, config)
 
-    # --- called by the user interface -----------------------------------
-    def start(self) -> None:
-        raise NotImplementedError
+    def reset(self, params, config):
+        params, config = deepcopy(params), deepcopy(config)
+        dt, period, frame = config.dt_model, config.dt_control, config.dt_visualization
+        if not all(isfinite(x) and x > 0 for x in (dt, period, frame)):
+            raise ValueError("Periods must be positive and finite")
+        ratio = period / dt
+        if not isfinite(ratio) or ratio < 1 or not isclose(ratio, round(ratio)):
+            raise ValueError("dt_control must be a whole multiple of dt_model")
+        if frame < period:
+            raise ValueError("dt_visualization must be at least dt_control")
+        if config.integrator not in ("rk4", "euler"):
+            raise ValueError("Unknown integration method")
+        state = config.initial_state()
+        with self._lifecycle:
+            self.stop()
+            with self._lock:
+                self.params, self.config = params, config
+                self._substeps = round(ratio)
+                self._state = state
+                self._command = PilotCommand()
+                self._frame = 1
+                self.history.clear()
+                self._stats = dict(period=0.0, jitter=0.0, execution_time=0.0,
+                                   worst_execution_time=0.0, deadline_misses=0,
+                                   cycles=0, error=None)
 
-    def stop(self) -> None:
-        raise NotImplementedError
+    def start(self):
+        with self._lifecycle:
+            if self._thread and self._thread.is_alive():
+                return
+            if self.timing_stats()["error"]:
+                raise RuntimeError("Reset the engine after a worker error")
+            if self._step is None:
+                from hexacopter.simulator.step import simulate_step
+                self._step = simulate_step
+            if self._controller is None:
+                if self.config.control_mode != "manual":
+                    raise NotImplementedError("Automatic control is scheduled for phase 3")
+                from hexacopter.control.manual import command_to_control
+                controller = command_to_control
+            else:
+                controller = self._controller
+            self._stop.clear()
+            self._thread = Thread(target=self._run, args=(controller,), name="HMC")
+            self._thread.start()
 
-    def reset(self, params: HexacopterParams, config: SimulationConfig) -> None:
-        raise NotImplementedError
+    def stop(self):
+        with self._lifecycle:
+            self._stop.set()
+            if self._thread:
+                self._thread.join()
+                self._thread = None
 
-    def set_pilot_command(self, command: PilotCommand) -> None:
+    def set_pilot_command(self, command: PilotCommand):
         with self._lock:
-            self._command = command
+            self._command = deepcopy(command)
 
-    # --- called by the visualization -------------------------------------
     def snapshot(self) -> HexacopterState:
         with self._lock:
             return self._state.copy()
 
     def timing_stats(self) -> dict:
-        """Period, jitter, worst execution time, deadline misses."""
-        raise NotImplementedError
+        with self._lock:
+            return self._stats.copy()
+
+    def _advance(self, controller):
+        with self._lock:
+            state, command = self._state.copy(), deepcopy(self._command)
+        cfg = self.config
+        control = controller(command, state, self.params)
+        for _ in range(self._substeps):
+            state = self._step(state, control, self.params, cfg.dt_model, cfg.integrator)
+        with self._lock:
+            self._state = state
+            if state.time + 1e-10 >= self._frame * cfg.dt_visualization:
+                self.history.push(state)
+                self._frame += 1
+
+    def _run(self, controller):
+        period = self.config.dt_control
+        origin = perf_counter()
+        previous = None
+        index = 0
+        try:
+            while not self._stop.is_set():
+                release = origin + index * period
+                # On Windows, Event.wait can round short waits to a full clock
+                # tick. Python 3.11 sleep uses a high-resolution timer.
+                while not self._stop.is_set():
+                    remaining = release - perf_counter()
+                    if remaining <= 0:
+                        break
+                    sleep(min(remaining, .01))
+                if self._stop.is_set():
+                    break
+                start = perf_counter()
+                self._advance(controller)
+                end = perf_counter()
+                actual = start - previous if previous is not None else period
+                previous = start
+                index += 1
+                # Skip expired slots instead of running an unbounded catch-up burst.
+                skipped = max(0, int((end - origin) / period) - index)
+                with self._lock:
+                    s = self._stats
+                    s.update(period=actual, jitter=actual - period,
+                             execution_time=end - start,
+                             worst_execution_time=max(s["worst_execution_time"], end - start))
+                    s["cycles"] += 1
+                    s["deadline_misses"] += int(end > origin + index * period) + skipped
+                index += skipped
+        except Exception as exc:
+            with self._lock:
+                self._stats["error"] = f"{type(exc).__name__}: {exc}"
+            self._stop.set()
