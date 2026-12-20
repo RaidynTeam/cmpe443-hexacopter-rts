@@ -28,11 +28,13 @@ This is the part that makes the project a real-time system.
                  dt: float, method: str = "rk4") -> HexacopterState
    ```
 
-   * It does mixer -> integrator (rotor speeds constant during `dt`) -> ground constraint.
+   * It does mixer -> integrator (rotor speeds constant during `dt`) -> ground constraint
+     (z never below 0; on the ground with thrust < weight the vehicle stops and rests level).
    * It returns a new state with `time += dt` and `rotor_speeds` set. The input state is not changed.
    * `method` is `"euler"` or `"rk4"`, the same values as `SimulationConfig.integrator`.
    * Units: `dt` in s, thrust in N, torques in N*m, angles in rad, rotor speeds in rad/s.
    * It has no lock and no shared data, so call it only from the engine thread.
+   * Reference behaviour to compare with: `python scripts/hover_demo.py`.
 2. **Periodic thread.** `start()` launches a thread. Every `dt_control` (default 10 ms):
    read the latest `PilotCommand` (manual) or ask the PID (auto) -> `ControlInput`;
    call `simulate_step` `dt_control / dt_model` times; publish the new state under the lock;
