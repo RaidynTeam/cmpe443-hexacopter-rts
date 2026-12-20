@@ -28,6 +28,8 @@ from hexacopter.common.params import GRAVITY, HexacopterParams
 from hexacopter.common.types import (P, PHI, Q, R, THETA, VZ, Z, ControlInput,
                                      HexacopterState, PilotCommand)
 
+DEFAULT_DT = 0.05    # [s] one screen period (config.dt_visualization); unused, see keys_to_command
+
 # --- Vertical speed loop (altitude-hold) ---
 MAX_CLIMB_RATE = 2.0            # [m/s] climb / descent speed for throttle 1.0 / 0.0
 # m*vz' = thrust - m*g gives the 1st-order loop vz' = K_VZ*(target_vz - vz)
@@ -50,7 +52,9 @@ MAX_TILT_TORQUE = 1.5           # [N*m] limit for roll/pitch torque (the mixer g
 MAX_YAW_TORQUE = 0.5            # [N*m] limit for yaw torque
 MIN_TILT_COS = 0.7              # [-] tilt compensation stops growing beyond about 45 deg
 
-# Key names as Ursina's held_keys uses them.
+# Key names as Ursina's held_keys uses them (checked in ursina 8.3 input_handler.py and
+# main.py): Panda3D sends "shift" for either Shift key and also "lshift"/"rshift",
+# which Ursina renames to "left shift"/"right shift". Any of them means "descend".
 THROTTLE_UP_KEYS = ("space",)
 THROTTLE_DOWN_KEYS = ("shift", "left shift", "right shift")
 
@@ -70,11 +74,15 @@ def _axis(held_keys: dict, positive: str, negative: str) -> float:
     return _axis_names(held_keys, (positive,), (negative,))
 
 
-def keys_to_command(held_keys: dict, previous: PilotCommand) -> PilotCommand:
+def keys_to_command(held_keys: dict, previous: PilotCommand, *,
+                    dt: float = DEFAULT_DT) -> PilotCommand:
     """Build a PilotCommand from the keys held at this moment.
 
     held_keys: key name -> 0/1, like Ursina's held_keys.
-    previous:  the command of the last call (not used).
+    previous:  the command of the last call. Not used any more; kept so that
+               hexacopter/visualization/app.py can call keys_to_command(held_keys, previous).
+    dt:        not used any more; kept (keyword only, default one screen period
+               0.05 s) for compatibility with earlier callers.
     Every value depends only on the keys held now, and goes back when they are released:
     throttle 1.0 (Space), 0.0 (Shift), 0.5 (neither or both); roll, pitch, yaw -1, 0, +1.
     """

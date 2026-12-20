@@ -1,5 +1,6 @@
 """Tests for manual (keyboard) control."""
 import math
+from collections import defaultdict
 
 import pytest
 
@@ -59,6 +60,23 @@ def test_released_key_returns_to_zero():
     released = keys_to_command({"d": 0, "space": 0}, held)
     assert (held.roll, held.throttle) == (1.0, 1.0)
     assert (released.roll, released.throttle) == (0.0, 0.5)
+
+
+def test_call_like_visualization_app():
+    """app.py calls keys_to_command(held_keys, previous) with no dt, once per 0.05 s frame."""
+    held_keys = defaultdict(lambda: 0)  # Ursina's held_keys is a defaultdict like this
+    held_keys["space"] = 1
+    held_keys["w"] = 1
+    cmd = None
+    for _ in range(3):
+        cmd = keys_to_command(held_keys, cmd or PilotCommand())
+    assert (cmd.throttle, cmd.pitch) == (1.0, 1.0)
+    assert keys_to_command({}, cmd, dt=0.01).throttle == 0.5  # dt still accepted
+
+
+@pytest.mark.parametrize("shift_name", ["shift", "left shift", "right shift"])
+def test_every_ursina_shift_name_means_descend(shift_name):
+    assert keys_to_command({shift_name: 1}, PilotCommand()).throttle == 0.0
 
 
 # --- command_to_control: thrust (vertical speed loop) ---
