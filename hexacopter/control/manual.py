@@ -12,6 +12,8 @@ Throttle meaning (PilotCommand.throttle, altitude-hold):
     1.0  climb at MAX_CLIMB_RATE        (Space held)
     0.5  hold the current altitude      (neither or both held)
     0.0  descend at MAX_CLIMB_RATE      (Shift held)
+    command_to_control turns it into a wanted vertical speed
+    target_vz = (throttle - 0.5) * 2 * MAX_CLIMB_RATE and controls the thrust towards it.
 
 Sign convention (docs/ROTOR_LAYOUT.md, E-frame x forward, y left, z up):
     pitch > 0  nose down, the vehicle moves forward (+x)  -> W gives +1
@@ -20,8 +22,33 @@ Sign convention (docs/ROTOR_LAYOUT.md, E-frame x forward, y left, z up):
 """
 from __future__ import annotations
 
-from hexacopter.common.params import HexacopterParams
-from hexacopter.common.types import ControlInput, HexacopterState, PilotCommand
+from math import cos, radians
+
+from hexacopter.common.params import GRAVITY, HexacopterParams
+from hexacopter.common.types import (P, PHI, Q, R, THETA, VZ, Z, ControlInput,
+                                     HexacopterState, PilotCommand)
+
+# --- Vertical speed loop (altitude-hold) ---
+MAX_CLIMB_RATE = 2.0            # [m/s] climb / descent speed for throttle 1.0 / 0.0
+# m*vz' = thrust - m*g gives the 1st-order loop vz' = K_VZ*(target_vz - vz)
+# with time constant 1/K_VZ.
+K_VZ = 4.0                      # [1/s] time constant 0.25 s
+GROUND_LEVEL = 0.01             # [m] at or below this height the vehicle counts as on the ground
+
+# --- Angle mode (command_to_control) ---
+MAX_TILT = radians(25.0)        # [rad] roll/pitch angle for a full command (+-1)
+MAX_YAW_RATE = radians(90.0)    # [rad/s] yaw rate for a full command (+-1)
+# Roll/pitch gains are computed from the inertia I so that the closed loop
+# I*angle'' = Kp*(target - angle) - Kd*rate behaves like a 2nd-order system
+# with natural frequency NATURAL_FREQ and damping DAMPING:
+#     Kp = I * NATURAL_FREQ^2,  Kd = 2 * DAMPING * NATURAL_FREQ * I.
+NATURAL_FREQ = 8.0              # [rad/s] settles (within 2 %) in about 0.75 s = 5.8 / NATURAL_FREQ
+DAMPING = 1.0                   # [-] critically damped: no overshoot
+# Yaw: Izz*r' = Kyaw*(target - r) is 1st order with time constant Izz/Kyaw.
+YAW_TIME_CONSTANT = 0.2         # [s] so Kyaw = Izz / YAW_TIME_CONSTANT
+MAX_TILT_TORQUE = 1.5           # [N*m] limit for roll/pitch torque (the mixer gives about 2 at 25 deg tilt)
+MAX_YAW_TORQUE = 0.5            # [N*m] limit for yaw torque
+MIN_TILT_COS = 0.7              # [-] tilt compensation stops growing beyond about 45 deg
 
 # Key names as Ursina's held_keys uses them.
 THROTTLE_UP_KEYS = ("space",)
@@ -62,5 +89,42 @@ def keys_to_command(held_keys: dict, previous: PilotCommand) -> PilotCommand:
 
 def command_to_control(cmd: PilotCommand, state: HexacopterState,
                        params: HexacopterParams) -> ControlInput:
-    """Turn the pilot's normalised command into thrust and torques."""
-    raise NotImplementedError("UI owner: implement manual command scaling")
+    """Turn the pilot's normalised command into thrust and torques ("angle mode").
+
+    Called by the engine every dt_control (10 ms by default).
+    Throttle = wanted vertical speed, roll/pitch = wanted tilt angle, yaw = wanted turn rate.
+    """
+    phi, theta = state.vector[PHI], state.vector[THETA]
+    p, q, r = state.vector[P], state.vector[Q], state.vector[R]
+
+    # On the ground and not asked to climb: motors idle, so it does not "hover" on the ground.
+    if state.vector[Z] <= GROUND_LEVEL and cmd.throttle <= 0.5:
+        return ControlInput()
+
+    # Thrust: vertical speed loop, then tilt compensation so the vertical part is as wanted.
+    target_vz = (cmd.throttle - 0.5) * 2.0 * MAX_CLIMB_RATE
+    vertical = params.mass * (GRAVITY + K_VZ * (target_vz - state.vector[VZ]))
+    maximum = 6.0 * params.thrust_factor * params.max_rotor_speed ** 2
+    tilt = max(cos(phi) * cos(theta), MIN_TILT_COS)
+    thrust = min(max(vertical / tilt, 0.0), maximum)
+
+    # Roll and pitch: PD controller on the angle. Gains from the inertias (see top of file).
+    kp_roll, kd_roll = params.ixx * NATURAL_FREQ ** 2, 2 * DAMPING * NATURAL_FREQ * params.ixx
+    kp_pitch, kd_pitch = params.iyy * NATURAL_FREQ ** 2, 2 * DAMPING * NATURAL_FREQ * params.iyy
+    tau_roll = kp_roll * (cmd.roll * MAX_TILT - phi) - kd_roll * p
+    tau_pitch = kp_pitch * (cmd.pitch * MAX_TILT - theta) - kd_pitch * q
+
+    # Yaw: P controller on the yaw rate.
+    k_yaw = params.izz / YAW_TIME_CONSTANT
+    tau_yaw = k_yaw * (cmd.yaw * MAX_YAW_RATE - r)
+
+    return ControlInput(
+        thrust=thrust,
+        tau_roll=_clip(tau_roll, MAX_TILT_TORQUE),
+        tau_pitch=_clip(tau_pitch, MAX_TILT_TORQUE),
+        tau_yaw=_clip(tau_yaw, MAX_YAW_TORQUE),
+    )
+
+
+def _clip(value: float, limit: float) -> float:
+    return min(max(value, -limit), limit)
