@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from hexacopter.common.params import GRAVITY, HexacopterParams
-from hexacopter.common.types import (P, Q, R, STATE_SIZE, VX, VY, VZ, Z,
+from hexacopter.common.types import (P, PHI, PSI, Q, R, STATE_SIZE, THETA, VX, VY, VZ, Z,
                                      ControlInput, HexacopterState)
 from hexacopter.simulator.mixer import control_to_rotor_speeds, rotor_speeds_to_control
 from hexacopter.simulator.model import state_derivative
@@ -130,6 +130,17 @@ def test_landing_stops_the_vehicle():
 
     assert end.position[2] == 0.0
     assert np.all(end.velocity == 0.0) and np.all(end.angular_rates == 0.0)
+
+
+def test_tilted_landing_comes_to_rest_level():
+    state = state_at(0.5)
+    state.vector[[PHI, THETA, PSI]] = 0.2, -0.1, 0.7
+
+    end = fly(state, ControlInput(), HexacopterParams(), 0.002, 1.0, "rk4")
+
+    assert end.position[2] == 0.0
+    assert end.vector[PHI] == 0.0 and end.vector[THETA] == 0.0
+    assert end.vector[PSI] == pytest.approx(0.7)  # the heading is kept
 
 
 def test_lifts_off_from_the_ground():

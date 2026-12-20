@@ -6,7 +6,8 @@ Owner: Simulator. The signature is the contract with the engine
 from __future__ import annotations
 
 from hexacopter.common.params import GRAVITY, HexacopterParams
-from hexacopter.common.types import P, R, VX, VY, VZ, Z, ControlInput, HexacopterState
+from hexacopter.common.types import (P, PHI, R, THETA, VX, VY, VZ, Z,
+                                     ControlInput, HexacopterState)
 from hexacopter.simulator.integrators import INTEGRATORS
 from hexacopter.simulator.mixer import control_to_rotor_speeds, rotor_speeds_to_control
 from hexacopter.simulator.model import state_derivative
@@ -31,8 +32,9 @@ def simulate_step(state: HexacopterState, control: ControlInput,
         x[Z] = 0.0
         x[VZ] = max(x[VZ], 0.0)
         thrust = rotor_speeds_to_control(rotor_speeds, params).thrust
-        if thrust < params.mass * GRAVITY:  # too weak to lift off: it stands still
+        if thrust < params.mass * GRAVITY:  # too weak to lift off: it rests level
             x[[VX, VY]] = 0.0
+            x[[PHI, THETA]] = 0.0
             x[P:R + 1] = 0.0
 
     return HexacopterState(state.time + dt, x, rotor_speeds)
