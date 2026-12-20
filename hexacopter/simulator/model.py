@@ -6,12 +6,9 @@ Sources: Ref. [1] ch. 3, Ref. [2] sec. 2-3, Ref. [3] sec. 2-4, Ref. [4] sec. 2.
 Equation numbers in the comments ("LN eq. ...") are from D.-K. Le, T.-K. Nam,
 "A study on the modeling of a hexacopter", J. Korean Soc. of Marine
 Engineering 39(10), 2015, doi:10.5916/jkosme.2015.39.10.1023.
+All sources are listed in docs/REFERENCES.md.
 
-Rotor layout seen from above (x forward, y left, z up):
-
-        6   1           rotors 1, 3, 5 spin clockwise
-      5   +   2         rotors 2, 4, 6 spin counter-clockwise
-        4   3
+Rotor numbers, arm angles and spin directions: docs/ROTOR_LAYOUT.md.
 """
 from __future__ import annotations
 
@@ -46,8 +43,8 @@ def state_derivative(x: np.ndarray, rotor_speeds: np.ndarray,
     """Return dx/dt for the 12-element state vector.
 
     x            -- state vector, layout in hexacopter.common.types
-    rotor_speeds -- six rotor angular speeds [rad/s], numbered as in the
-                    drawing at the top of this file
+    rotor_speeds -- six rotor angular speeds [rad/s], numbered as in
+                    docs/ROTOR_LAYOUT.md
     Must be a pure function (no side effects) so Euler and RK4 can call it
     several times per step.
     """
