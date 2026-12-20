@@ -17,6 +17,19 @@ The simulator knows nothing about the screen, the keyboard or threads. It only d
 
 Do not change `hexacopter/common/types.py` without telling the team.
 
+## Status
+
+* [x] Step 1 - Parameters
+* [x] Step 2 - Equations of motion
+* [x] Step 3 - Mixer
+* [x] Step 4 - Integrators and `simulate_step`
+* [x] Step 5 - Tests
+* [ ] Report sections (drafts in `report/sections/`)
+
+The default parameters come from Du et al., Table I ([7] in `docs/REFERENCES.md`) until
+Singh 2018, Table 2 is found. Values that Du et al. do not give are derived or assumed; the
+comments in `params.py` explain how. The rotor layout is in `docs/ROTOR_LAYOUT.md`.
+
 ## Steps
 
 1. **Parameters.** Put the default values from Ref. [1] (Singh 2018), Table 2
@@ -52,11 +65,17 @@ Do not change `hexacopter/common/types.py` without telling the team.
    * Euler vs RK4: same scenario, compare error against a very small-step RK4 reference.
      Save the comparison as a plot in `report/figures/` for the report.
 
-## What Selver needs from you (agree on this first)
+## What Selver needs
 
-* the name and signature of `simulate_step`;
-* units: rotor speeds in rad/s, angles in rad, time in s;
-* how long one RK4 step takes on your laptop (for the timing analysis).
+* **Signature** (in `hexacopter/simulator/step.py`):
+  `simulate_step(state: HexacopterState, control: ControlInput, params: HexacopterParams, dt: float, method: str = "rk4") -> HexacopterState`
+* **Units:** rotor speeds in rad/s, angles in rad, time in s, thrust in N, torques in N*m.
+* **Time of one RK4 step:** about 106 us on average on Furkan's PC, about 5 % of the 2 ms model
+  step. This is an average, not a worst case. Measure again with `scripts/compare_integrators.py`.
+* **Rotor limits:** the mixer limits every rotor to `max_rotor_speed` (total thrust about 2 x the
+  weight). For strong commands the real thrust and torques are therefore different from the
+  requested ones. `rotor_speeds_to_control()` gives the real values. Keep PID outputs moderate.
+* **Reference behaviour:** `python scripts/hover_demo.py`.
 
 ## Report sections
 
