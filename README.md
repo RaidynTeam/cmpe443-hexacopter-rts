@@ -35,5 +35,5 @@ pytest -q
 | `hexacopter/ui/`, `hexacopter/control/manual.py` | Config panel, start/stop, keyboard | Ekrem |
 | `report/` | Report and user guide | everyone |
 
-**Start here:** `docs/WORK_SPLIT.md`, then your own file in `docs/tasks/`.
+**Start here:** `docs/STATUS.md`, then `docs/WORK_SPLIT.md`, then your own file in `docs/tasks/`.
 Also see `docs/ARCHITECTURE.md` and `CONTRIBUTING.md`.
