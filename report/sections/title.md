@@ -1,20 +1,31 @@
+::: {custom-style="Cover University"}
+EASTERN MEDITERRANEAN UNIVERSITY
+:::
+
+::: {custom-style="Cover Line"}
+Faculty of Engineering
+:::
+
+::: {custom-style="Cover Line"}
+[Department name]
+:::
+
+::: {custom-style="Cover Course"}
+CMPE 443 Real-Time Systems Design
+:::
+
+::: {custom-style="Cover Report"}
+TERM PROJECT REPORT
+:::
+
 ::: {custom-style="Title"}
-Hexacopter Motion Control (HMC) Real-Time System (RTS) Design
+Hexacopter Motion Control (HMC)\
+Real-Time System (RTS) Design
 :::
 
-::: {custom-style="Subtitle"}
-CMPE443 Real-Time Systems Design - Term Project Report
+::: {custom-style="Cover Team"}
+Team members
 :::
-
-**[Department name]**
-
-**Course:** CMPE443 Real-Time Systems Design
-
-**Assignment:** Hexacopter Motion Control (HMC) Real-Time System (RTS) Design
-
-**Group:** GroupXX
-
-**Participants:**
 
 | Name | Student ID |
 |---|---|
@@ -23,6 +34,10 @@ CMPE443 Real-Time Systems Design - Term Project Report
 | Kerem Boylu | [ID] |
 | Ekrem Cantürk | [ID] |
 
-**Semester:** Fall
+::: {custom-style="Cover Group"}
+GroupXX
+:::
 
-**Year:** 2026
+::: {custom-style="Cover Semester"}
+Fall 2026
+:::
