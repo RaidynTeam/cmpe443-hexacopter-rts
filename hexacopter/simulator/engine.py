@@ -7,6 +7,7 @@ from time import perf_counter, sleep
 from hexacopter.common.history import StateHistory
 from hexacopter.common.params import HexacopterParams
 from hexacopter.common.types import HexacopterState, PilotCommand, SimulationConfig
+from hexacopter.control.pid import PositionController
 
 
 class SimulationEngine:
@@ -33,13 +34,19 @@ class SimulationEngine:
             raise ValueError("dt_visualization must be at least dt_control")
         if config.integrator not in ("rk4", "euler"):
             raise ValueError("Unknown integration method")
+        if config.control_mode not in ("manual", "auto"):
+            raise ValueError("Unknown control mode")
         state = config.initial_state()
+        # Auto mode: a new controller, so all PID integrators start at zero.
+        pid = PositionController(params, yaw_target=state.attitude[2]) \
+            if config.control_mode == "auto" else None
         with self._lifecycle:
             self.stop()
             with self._lock:
                 self.params, self.config = params, config
                 self._substeps = round(ratio)
                 self._state = state
+                self._pid = pid
                 self._command = PilotCommand()
                 self._frame = 1
                 self.history.clear()
@@ -56,16 +63,29 @@ class SimulationEngine:
             if self._step is None:
                 from hexacopter.simulator.step import simulate_step
                 self._step = simulate_step
-            if self._controller is None:
-                if self.config.control_mode != "manual":
-                    raise NotImplementedError("Automatic control is scheduled for phase 3")
+            if self._controller is not None:
+                controller = self._controller
+            elif self._pid is not None:
+                controller = self._auto_controller()
+            else:
                 from hexacopter.control.manual import command_to_control
                 controller = command_to_control
-            else:
-                controller = self._controller
             self._stop.clear()
             self._thread = Thread(target=self._run, args=(controller,), name="HMC")
             self._thread.start()
+
+    def _auto_controller(self):
+        """Auto mode: the PID flies to config.target_position.
+
+        The heading to hold is the yaw at this start. The integrators keep their
+        values over Stop/Start and are cleared only by reset().
+        """
+        pid, target, period = self._pid, self.config.target_position, self.config.dt_control
+        pid.yaw_target = self.snapshot().attitude[2]
+
+        def auto(command, state, params):
+            return pid.compute(state, target, period)
+        return auto
 
     def stop(self):
         with self._lifecycle:

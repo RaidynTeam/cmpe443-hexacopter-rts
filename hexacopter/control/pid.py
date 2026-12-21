@@ -39,9 +39,12 @@ class PID:
 
 
 class PositionController:
-    """Horizontal PD sets tilt. Four PID loops control height and attitude."""
+    """Horizontal PD sets tilt. Four PID loops control height and attitude.
 
-    def __init__(self, params: HexacopterParams):
+    The heading is held at yaw_target (rad), normally the yaw at start.
+    """
+
+    def __init__(self, params: HexacopterParams, yaw_target: float = 0.0):
         self.params = params
         if params.mass <= 0 or not isfinite(params.mass):
             raise ValueError("Invalid mass")
@@ -54,6 +57,15 @@ class PositionController:
         self.roll = PID(144., 1., 22., 9.)
         self.pitch = PID(144., 1., 22., 9.)
         self.yaw = PID(36., .3, 11., 3.)
+        self.reset(yaw_target)
+
+    def reset(self, yaw_target: float = 0.0):
+        """Clear the four integrators and set the heading to hold."""
+        if not isfinite(yaw_target):
+            raise ValueError("Invalid yaw target")
+        for loop in (self.height, self.roll, self.pitch, self.yaw):
+            loop.reset()
+        self.yaw_target = yaw_target
 
     def compute(self, state: HexacopterState, target: tuple, dt: float) -> ControlInput:
         tx, ty, tz = target
@@ -72,7 +84,8 @@ class PositionController:
         up = GRAVITY + self.height.update(tz - z, dt, rate=-vz)
         roll_ref = atan2(-left, hypot(up, forward))
         pitch_ref = atan2(forward, up)
-        yaw_error = atan2(-sin(psi), cos(psi))
+        # Wrapped into [-pi, pi], so the vehicle turns the short way.
+        yaw_error = atan2(sin(self.yaw_target - psi), cos(self.yaw_target - psi))
         # Use measured rates for damping, avoiding spikes on target changes.
         vertical = max(.5, cos(phi) * cos(theta))
         m = self.params
