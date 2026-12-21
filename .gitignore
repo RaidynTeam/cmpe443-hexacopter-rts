@@ -12,3 +12,4 @@ dist/
 
 # Built report (python scripts/build_report.py)
 report/*.docx
+measurements/*.csv

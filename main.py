@@ -1,5 +1,6 @@
 """Use python main.py --hover for the phase 1 console check."""
 import argparse
+import multiprocessing
 import time
 
 from hexacopter.common.params import GRAVITY, HexacopterParams
@@ -69,15 +70,19 @@ def main():
                 parser.error("PR #1 is missing. Use --hover --stub for a vertical check.")
         check_hover(args.method, args.stub)
         return
+    from hexacopter.simulator.process_engine import ProcessEngine
     from hexacopter.visualization import app
     params = HexacopterParams()
     config = SimulationConfig(integrator=args.method)
-    engine = SimulationEngine(params, config)
+    # The engine runs in its own process: in this process Panda3D's renderFrame()
+    # holds the GIL for about 15 ms per frame, longer than the 10 ms period.
+    engine = ProcessEngine(params, config)
     try:
         app.run(engine, params, config)
     finally:
-        engine.stop()
+        engine.close()
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()   # needed by the PyInstaller build (child process)
     main()

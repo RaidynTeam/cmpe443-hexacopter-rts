@@ -20,6 +20,12 @@ class SimulationEngine:
         self._thread = None
         self._controller = controller
         self._step = step
+        # Timing measurements: set to a list before start() to record one row per
+        # release: (index, release, start, end, late, skipped). Times are perf_counter() s.
+        self.release_log = None
+        # Called by the worker as on_cycle(engine) at the end of every cycle, inside
+        # the measured execution time (process_engine.py copies the state out here).
+        self.on_cycle = None
         self.reset(params, config)
 
     def reset(self, params, config):
@@ -118,12 +124,15 @@ class SimulationEngine:
             if state.time + 1e-10 >= self._frame * cfg.dt_visualization:
                 self.history.push(state)
                 self._frame += 1
+        if self.on_cycle is not None:
+            self.on_cycle(self)
 
     def _run(self, controller):
         period = self.config.dt_control
         origin = perf_counter()
         previous = None
         index = 0
+        log = self.release_log
         try:
             while not self._stop.is_set():
                 release = origin + index * period
@@ -150,7 +159,10 @@ class SimulationEngine:
                              execution_time=end - start,
                              worst_execution_time=max(s["worst_execution_time"], end - start))
                     s["cycles"] += 1
-                    s["deadline_misses"] += int(end > origin + index * period) + skipped
+                    late = int(end > origin + index * period)
+                    s["deadline_misses"] += late + skipped
+                if log is not None:
+                    log.append((index - 1, release, start, end, late, skipped))
                 index += skipped
         except Exception as exc:
             with self._lock:
