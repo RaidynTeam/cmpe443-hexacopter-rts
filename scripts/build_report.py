@@ -1,7 +1,8 @@
 """Build the Word report from the Markdown files in report/sections/.
 
 Run from the repository root:  python scripts/build_report.py
-Output: report/RTS-TermProject-Report-GroupXX.docx
+Output: report/RTS-TermProject-Report-<group>.docx (and .pdf when Word is installed);
+the group is read from the title page, report/sections/title.md.
 
 What it does:
   * puts the section files in the order of OUTLINE (the order of the task document),
@@ -11,7 +12,11 @@ What it does:
   * $...$ and $$...$$ (LaTeX) become real Word equations, figures are embedded
     (pandoc, bundled with the pypandoc_binary package);
   * adds the references from docs/REFERENCES.md and, as the appendix, every .py file
-    under hexacopter/ and main.py in a monospace font, each with its path as heading.
+    under hexacopter/ and main.py in a monospace font, each with its path as heading;
+  * looks like the team template report/template/reference.docx (Kerem's formatted
+    report): pandoc takes its styles, A4 page, header and "Page X of Y" footer, and
+    finish_docx() adds what pandoc cannot copy (title page, justified text, heading
+    numbers "4." / "4.1", table and caption look, code colour).
 
 The order and the owners are also listed in report/README.md; keep both the same.
 """
@@ -26,7 +31,18 @@ import pypandoc
 
 ROOT = Path(__file__).resolve().parent.parent
 SECTIONS = ROOT / "report" / "sections"
-OUTPUT = ROOT / "report" / "RTS-TermProject-Report-GroupXX.docx"
+TEMPLATE = ROOT / "report" / "template" / "reference.docx"
+
+
+def group_name() -> str:
+    """The group as written on the title page (the "Cover Group" line of title.md)."""
+    title = (SECTIONS / "title.md").read_text(encoding="utf-8")
+    match = re.search(r'custom-style="Cover Group"\}\s*\n(.+?)\s*\n', title)
+    return match.group(1).strip().replace(" ", "") if match else "GroupXX"
+
+
+GROUP = group_name()                                   # e.g. Group07
+OUTPUT = ROOT / "report" / f"RTS-TermProject-Report-{GROUP}.docx"
 
 # ("chapter", title)          a chapter title written by this script (chapters 4 and 5)
 # ("file", name, owner, title) a section file; title is used only for the TODO page
@@ -56,7 +72,7 @@ OUTLINE = [
 # the file is opened, or press F9.
 TOC = """
 ```{=openxml}
-<w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p>
+<w:p><w:pPr><w:pStyle w:val="TOCHeading"/><w:pageBreakBefore/></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p>
 <w:p><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-2" \\h \\z \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Update this table in Word: right-click, Update Field (or F9).</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
 ```
 """
@@ -139,7 +155,8 @@ def build() -> tuple[list[str], int | None]:
 
     pypandoc.convert_text(
         markdown, "docx", format="markdown", outputfile=str(OUTPUT),
-        extra_args=["--number-sections", f"--resource-path={SECTIONS}"])
+        extra_args=["--number-sections", f"--resource-path={SECTIONS}",
+                    f"--reference-doc={TEMPLATE}"])
     finish_docx(OUTPUT)
     pages = fill_with_word(OUTPUT)
     if pages is None:
@@ -147,33 +164,174 @@ def build() -> tuple[list[str], int | None]:
     return missing, pages
 
 
+# Colours and sizes of the team template (Kerem's report).
+INK, NAVY, BLUE, GREY, CODE_INK, LINE, HEAD_FILL = (
+    "222222", "1F3864", "2E4A6B", "536578", "213750", "9DB2CE", "E8EEF5")
+# Title page lines (custom styles of title.md): size, bold, colour, space before (pt).
+COVER = {
+    "Cover University": (15, True, NAVY, 30), "Cover Line": (12, False, INK, 0),
+    "Cover Course": (13, False, GREY, 36), "Cover Report": (13, True, GREY, 3),
+    "Title": (20, True, NAVY, 9), "Cover Team": (11, True, INK, 46),
+    "Cover Group": (12, True, NAVY, 30), "Cover Semester": (11, False, INK, 22),
+}
+TEAM_COLUMNS = (4422, 2041)   # width of the team table columns [twips], as in the template
+
+
 def finish_docx(path: Path) -> None:
-    """Small changes to the Word styles that pandoc has no option for.
+    """Give the pandoc output the look of the team template.
 
-    * every chapter (Heading 1) starts on a new page;
-    * code (the *Tok character styles of the code blocks) is 8 pt;
-    * tables get thin grid lines.
+    pandoc copies the template's styles, page, header and footer. The template also has
+    formatting that is not in its styles; it is added here to the styles (so every
+    paragraph gets it) or, for tables and headings, to each element.
     """
-    with zipfile.ZipFile(path) as z:
-        files = {name: z.read(name) for name in z.namelist()}
-    styles = files["word/styles.xml"].decode("utf-8")
-    styles = re.sub(r'(<w:style [^>]*w:styleId="Heading1".*?<w:pPr>)',
-                    r"\1<w:pageBreakBefore />", styles, count=1, flags=re.S)
+    import docx
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt, RGBColor
 
-    def small(match: re.Match) -> str:
-        style = re.sub(r"<w:sz [^>]*/>", "", match.group(0))
-        if "<w:rPr>" in style:
-            return style.replace("<w:rPr>", f'<w:rPr><w:sz w:val="{CODE_SIZE}" />', 1)
-        return style.replace("</w:style>", f'<w:rPr><w:sz w:val="{CODE_SIZE}" /></w:rPr></w:style>')
+    document = docx.Document(str(path))
+    styles = {s.name: s for s in document.styles}
 
-    styles = re.sub(r'<w:style [^>]*w:styleId="\w+Tok".*?</w:style>', small, styles, flags=re.S)
-    # Thin grid lines around every table cell (pandoc's table style has only one line).
-    borders = "".join(f'<w:{side} w:val="single" w:sz="4" w:space="0" w:color="999999" />'
-                      for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
-    styles = re.sub(r'(<w:style [^>]*w:styleId="Table".*?<w:tblPr>)',
-                    rf"\1<w:tblBorders>{borders}</w:tblBorders>", styles, count=1, flags=re.S)
-    files["word/styles.xml"] = styles.encode("utf-8")
-    _write_zip(path, files)
+    def style(name, size=None, bold=None, italic=None, color=None, align=None, before=None,
+              after=None, line=None, exact=None, font=None, keep_next=None, page_break=None):
+        s = styles.get(name)
+        if s is None:
+            return
+        f = getattr(s, "font", None)
+        if f is not None:
+            if size is not None:
+                f.size = Pt(size)
+            if bold is not None:
+                f.bold = bold
+            if italic is not None:
+                f.italic = italic
+            if color is not None:
+                f.color.rgb = RGBColor.from_string(color)
+            if font is not None:
+                f.name = font
+        pf = getattr(s, "paragraph_format", None)
+        if pf is None:
+            return
+        if align is not None:
+            pf.alignment = align
+        if before is not None:
+            pf.space_before = Pt(before)
+        if after is not None:
+            pf.space_after = Pt(after)
+        if line is not None:
+            pf.line_spacing = line
+        if exact is not None:
+            pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+            pf.line_spacing = Pt(exact)
+        if keep_next is not None:
+            pf.keep_with_next = keep_next
+        if page_break is not None:
+            pf.page_break_before = page_break
+
+    justify, center, left = WD_ALIGN_PARAGRAPH.JUSTIFY, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT
+    for name in ("Body Text", "First Paragraph"):
+        style(name, align=justify, before=1, after=6, line=1.14)
+    style("Compact", align=left, before=1, after=4, line=1.1)
+    style("Heading 1", before=0, after=6, keep_next=True, page_break=True)
+    for name in ("Heading 2", "Heading 3"):
+        style(name, before=10, after=6, keep_next=True, page_break=False)
+    style("Captioned Figure", align=center, before=6, after=2, keep_next=True)
+    style("Image Caption", size=9.5, italic=True, color=GREY, align=center, before=2, after=8)
+    style("Source Code", size=CODE_SIZE / 2, font="Consolas", color=CODE_INK, before=3, after=6,
+          exact=9.6)
+    for s in document.styles:          # code highlighting: one colour, like the template
+        if s.name.endswith("Tok"):
+            style(s.name, size=CODE_SIZE / 2, bold=False, italic=False, color=CODE_INK)
+    for name, (size, bold, color, before) in COVER.items():
+        style(name, size=size, bold=bold, color=color, align=center, before=before, after=4)
+
+    # Heading numbers: pandoc writes "4<tab>Title"; the template has "4. Title", "4.1 Title".
+    for paragraph in document.paragraphs:
+        if not paragraph.style.name.startswith("Heading"):
+            continue
+        for run in paragraph._p.findall(qn("w:r")):
+            rstyle = run.find(qn("w:rPr") + "/" + qn("w:rStyle"))
+            if rstyle is None or rstyle.get(qn("w:val")) != "SectionNumber":
+                continue
+            rstyle.getparent().remove(rstyle)     # the number looks like the heading text
+            text = run.find(qn("w:t"))
+            if paragraph.style.name == "Heading 1":
+                text.text += "."
+            tab_run = run.getnext()
+            if tab_run is not None and tab_run.find(qn("w:tab")) is not None:
+                tab = tab_run.find(qn("w:tab"))
+                space = OxmlElement("w:t")
+                space.set(qn("xml:space"), "preserve")
+                space.text = " "
+                tab_run.replace(tab, space)
+            break
+
+    # Tables: thin blue-grey grid, light header row that repeats on a new page, 9.5 pt text.
+    for index, table in enumerate(document.tables):
+        tbl_pr = table._tbl.tblPr
+        for tag in ("w:jc", "w:tblBorders", "w:tblCellMar"):
+            old = tbl_pr.find(qn(tag))
+            if old is not None:
+                tbl_pr.remove(old)
+        jc = OxmlElement("w:jc")
+        jc.set(qn("w:val"), "center")
+        tbl_pr.append(jc)
+        borders = OxmlElement("w:tblBorders")
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            edge = OxmlElement(f"w:{side}")
+            for key, value in (("val", "single"), ("sz", "5"), ("space", "0"), ("color", LINE)):
+                edge.set(qn(f"w:{key}"), value)
+            borders.append(edge)
+        tbl_pr.append(borders)
+        margins = OxmlElement("w:tblCellMar")
+        for side, width in (("top", 64), ("left", 82), ("bottom", 64), ("right", 82)):
+            edge = OxmlElement(f"w:{side}")
+            edge.set(qn("w:w"), str(width))
+            edge.set(qn("w:type"), "dxa")
+            margins.append(edge)
+        tbl_pr.append(margins)
+        for r, row in enumerate(table.rows):
+            if r == 0:
+                tr_pr = row._tr.get_or_add_trPr()
+                for tag in ("w:tblHeader", "w:cantSplit"):
+                    if tr_pr.find(qn(tag)) is None:
+                        tr_pr.append(OxmlElement(tag))
+            for cell in row.cells:
+                if r == 0:
+                    shade = OxmlElement("w:shd")
+                    for key, value in (("val", "clear"), ("color", "auto"), ("fill", HEAD_FILL)):
+                        shade.set(qn(f"w:{key}"), value)
+                    cell._tc.get_or_add_tcPr().append(shade)
+                for p in cell.paragraphs:
+                    p.paragraph_format.space_before = Pt(0)
+                    p.paragraph_format.space_after = Pt(0)
+                    p.paragraph_format.alignment = left
+                    for run in p.runs:
+                        run.font.size = Pt(9.5)
+                        if r == 0:
+                            run.font.bold = True
+        if index == 0:   # the team table of the title page: narrow, IDs centred
+            width = tbl_pr.find(qn("w:tblW"))
+            if width is None:
+                width = OxmlElement("w:tblW")
+                tbl_pr.append(width)
+            width.set(qn("w:w"), str(sum(TEAM_COLUMNS)))
+            width.set(qn("w:type"), "dxa")
+            for col, grid in zip(TEAM_COLUMNS, table._tbl.tblGrid.findall(qn("w:gridCol"))):
+                grid.set(qn("w:w"), str(col))
+            for row in table.rows:
+                for col, cell in zip(TEAM_COLUMNS, row.cells):
+                    cell.width = col * 635          # twips -> EMU
+                row.cells[1].paragraphs[0].paragraph_format.alignment = center
+
+    # Header: the template says "GroupXX"; write the group of the title page.
+    for section in document.sections:
+        for paragraph in section.header.paragraphs:
+            for run in paragraph.runs:
+                if "GroupXX" in run.text:
+                    run.text = run.text.replace("GroupXX", GROUP)
+    document.save(str(path))
 
 
 def _write_zip(path: Path, files: dict[str, bytes]) -> None:
