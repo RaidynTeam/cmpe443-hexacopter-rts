@@ -120,8 +120,9 @@ are already over instead of running several times. The screen task
 4. rewrites the texts.
 
 In the full program the user starts the engine with the Start button of the settings panel.
-`run(..., start=True)` starts it without the panel, five screen periods after the window
-opens. Opening the window (compiling shaders, loading textures) holds the Python interpreter.
+The demo scripts call `run(..., start=True, panel=False)`: no panel, and the engine starts
+by itself, five screen periods after the window opens. Opening the window (compiling
+shaders, loading textures) holds the Python interpreter.
 In a run on the development machine (macOS), an engine started before that missed 28 deadlines
 in the first second. Started afterwards, it missed about 5.
 

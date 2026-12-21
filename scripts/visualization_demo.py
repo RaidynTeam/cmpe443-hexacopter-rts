@@ -7,6 +7,10 @@ Run from the repository root:
 --hover uses the real SimulationEngine and simulator with a constant hover thrust
 (m * g) and an initial horizontal velocity, so the vehicle drifts and slows down
 through air drag. It needs no keyboard mapping (hexacopter/control/manual.py).
+
+Both start the engine by themselves and show no settings panel: the panel's Start
+would reset the engine to the panel's default values and lose the demo's initial state.
+Use python main.py for the full program with the panel.
 """
 from __future__ import annotations
 
@@ -41,7 +45,7 @@ def main():
         config = SimulationConfig(integrator=args.method)
         engine = FakeEngine(params, config)
     try:
-        app.run(engine, params, config)
+        app.run(engine, params, config, start=True, panel=False)
     finally:
         engine.stop()
 
