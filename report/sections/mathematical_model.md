@@ -41,7 +41,7 @@ The six arms are 60° apart and neighbouring rotors spin in opposite directions.
             4 CCW         3 CW
 ```
 
-*Figure 1. Rotor layout seen from above. CW = clockwise, CCW = counter-clockwise.*
+*Figure 4.1. Rotor layout seen from above. CW = clockwise, CCW = counter-clockwise.*
 
 | Rotor $i$ | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|
@@ -73,11 +73,11 @@ U_1 = b \sum_{i=1}^{6} \omega_i^2
 $$
 
 $$
-U_2 = b\,l \left( -\omega_2^2 + \omega_5^2 + \tfrac{1}{2}\left(-\omega_1^2 - \omega_3^2 + \omega_4^2 + \omega_6^2\right) \right)
+U_2 = b\,l \left( -\omega_2^2 + \omega_5^2 + \frac{1}{2}\left(-\omega_1^2 - \omega_3^2 + \omega_4^2 + \omega_6^2\right) \right)
 $$
 
 $$
-U_3 = \tfrac{\sqrt{3}}{2}\, b\,l \left( -\omega_1^2 + \omega_3^2 + \omega_4^2 - \omega_6^2 \right)
+U_3 = \frac{\sqrt{3}}{2}\, b\,l \left( -\omega_1^2 + \omega_3^2 + \omega_4^2 - \omega_6^2 \right)
 $$
 
 $$
@@ -193,7 +193,7 @@ table are derived or assumed.
 | $d$ | Drag factor | 1.3·10⁻⁶ N·m·s² | $d = k_\mu b$, $k_\mu = 0.1$ from [7], Table I |
 | $J_r$ | Rotor inertia | 5.4·10⁻⁵ kg·m² | Derived: thin rod $M D^2/12$, assumed propeller mass $M = 0.010$ kg |
 | $\omega_{max}$ | Maximum rotor speed | 621 rad/s | Chosen: maximum total thrust is about 2 times the weight |
-| $k_d$ | Linear drag coefficient | 0.25 N·s/m | Assumed: $k_d = \tfrac{1}{2}\rho C_d A v$ with $C_d = 1$, $A = 0.04$ m², $v = 10$ m/s |
+| $k_d$ | Linear drag coefficient | 0.25 N·s/m | Assumed: $k_d = \frac{1}{2}\rho C_d A v$ with $C_d = 1$, $A = 0.04$ m², $v = 10$ m/s |
 | $g$ | Gravity | 9.81 m/s² | Standard value |
 
 In hover each rotor carries one sixth of the weight:
