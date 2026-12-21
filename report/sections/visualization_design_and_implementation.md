@@ -1,4 +1,4 @@
-# Visualization Design, Implementation and Testing
+# Visualization Design and Implementation
 
 ## Purpose
 
@@ -25,20 +25,25 @@ window.
 
 ## Screen layout
 
-![Visualization with the fake engine in a left turn](../figures/visualization_fake_circle.png)
+![Figure 4.1. The window with the fake engine in a left turn: FPV view banked to the left, OSD at the top, parameters top left, timing top right, last-10 table bottom left and chase view bottom right.](../figures/visualization_fake_circle.png){width=100%}
 
 * **Main view (FPV).** The camera sits on the nose of the vehicle and turns with roll, pitch and
   yaw, so the horizon tilts when the vehicle banks. A cross marks the centre of the view.
 * **Top centre: OSD.** Altitude, vertical speed, ground speed, roll, pitch, yaw, compass
-  heading, position, simulated time, share of the maximum thrust and mean rotor speed.
+  heading, position, simulated time, share of the maximum thrust and mean rotor speed. The last
+  line shows the control mode and the integrator, and in auto mode the target position of the
+  PID controller, for example `MODE AUTO | RK4 | TARGET +0.0 +0.0 +5.0 m`.
 * **Top left: parameters.** Mass, arm length, inertias, thrust and drag factors, maximum rotor
   speed, integrator, the three time steps and the control mode.
-* **Top right: timing.** Period, jitter, execution time, worst execution time, deadline misses
-  and cycles of the engine thread (`engine.timing_stats()`), and period and jitter of the
-  screen task.
+* **Top right: timing.** Period, jitter, execution time, worst execution time, deadline misses,
+  cycles and the miss rate (misses as a percentage of cycles) of the engine thread
+  (`engine.timing_stats()`), and period and jitter of the screen task. When more than 1 % of
+  the deadlines are missed, the text of the box turns red.
 * **Bottom left: last 10 states.** Time, position and velocity from `engine.history`, newest
   first, one row every 0.05 s.
 * **Bottom right: chase view.** A second camera behind the vehicle shows the vehicle itself.
+* **Middle: settings panel.** The settings panel of the user interface (section 4.6) opens and
+  closes with Tab in the free band between the top and bottom boxes.
 
 ## Coordinate frames
 
@@ -97,15 +102,18 @@ screen task on a fixed grid, origin + k x 0.05 s. A frame that is late skips the
 are already over instead of running several times. The screen task
 
 1. reads the keyboard through `control.manual.keys_to_command` and sends the command with
-   `engine.set_pilot_command` (part of the user interface);
+   `engine.set_pilot_command` (part of the user interface, section 4.6). While the user types
+   in a field of the settings panel, no flight keys are passed on;
 2. takes `engine.snapshot()`, `engine.history.snapshot()` and `engine.timing_stats()`,
    all protected by the engine's lock;
 3. moves the vehicle, the cameras, the ground, the trees and the clouds;
 4. rewrites the texts.
 
-The engine is started five screen periods after the window opens. Opening the window
-(compiling shaders, loading textures) holds the Python interpreter. An engine started
-before that missed 28 deadlines in the first second; started afterwards it missed about 5.
+In the full program the user starts the engine with the Start button of the settings panel.
+`run(..., start=True)` starts it without the panel, five screen periods after the window
+opens. Opening the window (compiling shaders, loading textures) holds the Python interpreter.
+In a run on the development machine (macOS), an engine started before that missed 28 deadlines
+in the first second. Started afterwards, it missed about 5.
 
 ## Fake engine
 
@@ -115,33 +123,15 @@ the nose along the velocity and the roll of a coordinated turn,
 $\phi = -\arctan\!\left(v^2 / (R g)\right)$ (a left turn, so the left side is down). The real
 engine can replace it without changing the window.
 
-## Testing
-
-`tests/test_visualization.py` (19 tests) checks:
-
-* the axis conversion and the sign of each angle;
-* the rotor positions against the rotor layout;
-* that the ground moves only in whole tiles, and that wrapped trees and clouds stay within
-  half an extent of the vehicle and keep their pattern;
-* the last-10 table: newest first, only 10 rows, fixed width, dashes for empty rows, values;
-* the parameters, OSD and timing texts;
-* the screen timer: releases exactly every 0.05 s and skips missed slots after a long frame;
-* the fake engine: velocity equals the derivative of position, coordinated left turn,
-  history every 0.05 s, start, stop and reset.
-
-The window itself was checked by running it with the fake engine (figure above) and with the
-real engine at hover thrust and an initial velocity of (4, 1, 0) m/s (figure below): altitude
-stays at 3.00 m and the horizontal speed falls through air drag.
-
-![Visualization with the real engine at hover thrust](../figures/visualization_real_engine_hover.png)
-
 ## Running it
 
 ```
 python scripts/visualization_demo.py            # fake engine, circle
 python scripts/visualization_demo.py --hover    # real engine, hover thrust
-python main.py                                  # real engine, keyboard (needs control/manual.py)
+python main.py                                  # full program: settings panel, keyboard
 ```
+
+The tests of the visualization and measured timing of the screen task are in section 5.3.
 
 On macOS, Panda3D opens an OpenGL 2.1 context that cannot compile Ursina's shaders, so the
 window uses its own GLSL 1.20 shader there (`mac_shader.py`). Windows uses Ursina's shaders.
