@@ -2,45 +2,45 @@
 
 ## Installation
 
-**The ready program (no Python needed).** The submission ZIP contains the folder
-`program/HexacopterRTS`. Unzip the ZIP anywhere, for example on the desktop, and double-click
-`program/HexacopterRTS/HexacopterRTS.exe`. Keep the folder together: the `.exe` needs the
-`_internal` folder next to it (about 190 MB with Python, Ursina and Panda3D inside). It runs on
-64-bit Windows 10 or 11 with an OpenGL graphics driver. Nothing is installed and nothing is
-written outside the folder. Because the program is not signed, Windows SmartScreen may ask
-first: choose *More info*, then *Run anyway*.
+**Contents of the submission ZIP** (all at the top level of the ZIP).
+
+| Item | What it is |
+|---|---|
+| `HexacopterRTS.exe` | The ready program for Windows (no Python needed) |
+| `_internal/` | The libraries the program needs (Python, NumPy, Ursina, Panda3D) |
+| `RTS-TermProject-Report-GroupXX.docx` | This report |
+| `User-Guide-GroupXX.docx` | This chapter as a separate user's guide |
+| `source/` | The source code: `main.py`, the package `hexacopter/`, the tests in `tests/` and the helper scripts in `scripts/` |
+
+**The ready program (no Python needed).** Unzip the ZIP into a folder, for example on the desktop,
+and double-click `HexacopterRTS.exe`. Keep the files together: the `.exe` needs
+the `_internal` folder next to it (about 190 MB). It runs on 64-bit Windows 10 or 11 with an
+OpenGL graphics driver. Nothing is installed and nothing is written outside the folder.
+Because the program is not signed, Windows SmartScreen may ask first: choose *More info*,
+then *Run anyway*.
 
 Task Manager shows two `HexacopterRTS` processes while the program runs: the window, and the
 real-time engine, which runs in its own process (Section 5.2 explains why). Closing the window
 ends both.
 
 **From the source code.** This needs Python 3.12 or newer (Ursina needs 3.12+). In a command
-window, in the project folder (`source/` in the ZIP):
+window, in the `source` folder of the ZIP:
 
 ```
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-**Building the program and the ZIP.** With the environment above:
-
-```
-python scripts/build_windows.py
-python scripts/make_submission.py
-```
-
-The first command makes `dist/HexacopterRTS` with PyInstaller (a few minutes). The second
-packs the report, this guide, `requirements.txt`, the program and the source code into
-`CMSE443-GroupXX-Submission.zip`; with `--build` it builds the report and the program first.
-
-## Starting the program
-
-```
+pip install numpy ursina
 python main.py
 ```
 
-A window of 1440 × 900 pixels opens. The engine does not start by itself: the settings panel is
+To run the automatic tests as well: `pip install pytest`, then `python -m pytest -q`.
+To build the `.exe` again: `pip install pyinstaller`, then `python scripts/build_windows.py`
+(the result is in `dist/HexacopterRTS`).
+
+## Starting the program
+
+Double-click `HexacopterRTS.exe` (or run `python main.py` in the `source`
+folder). A window of 1440 × 900 pixels opens. The engine does not start by itself: the settings panel is
 open, and the hint line at the top of the screen shows `STOPPED`.
 
 ## The screen

@@ -43,6 +43,7 @@ def group_name() -> str:
 
 GROUP = group_name()                                   # e.g. Group07
 OUTPUT = ROOT / "report" / f"RTS-TermProject-Report-{GROUP}.docx"
+GUIDE_OUTPUT = ROOT / "report" / f"User-Guide-{GROUP}.docx"
 
 # ("chapter", title)          a chapter title written by this script (chapters 4 and 5)
 # ("file", name, owner, title) a section file; title is used only for the TODO page
@@ -162,6 +163,22 @@ def build() -> tuple[list[str], int | None]:
     if pages is None:
         ask_word_to_update(OUTPUT)
     return missing, pages
+
+
+def build_user_guide() -> None:
+    """Write chapter 6 (user_guide.md) as a separate user's guide with the same look."""
+    text = (SECTIONS / "user_guide.md").read_text(encoding="utf-8")
+    text = re.sub(r"^# .*$", "# User's Guide", text, count=1, flags=re.M)
+    heading = ("::: {custom-style=\"Cover Course\"}\nCMPE 443 Real-Time Systems Design\n:::\n\n"
+               "::: {custom-style=\"Title\"}\nHexacopter Motion Control (HMC) RTS\n:::\n\n")
+    pypandoc.convert_text(
+        heading + text, "docx", format="markdown", outputfile=str(GUIDE_OUTPUT),
+        extra_args=[f"--resource-path={SECTIONS}", f"--reference-doc={TEMPLATE}"])
+    finish_docx(GUIDE_OUTPUT)
+    import docx
+    guide = docx.Document(str(GUIDE_OUTPUT))
+    guide.styles["Heading 1"].paragraph_format.page_break_before = False   # short document
+    guide.save(str(GUIDE_OUTPUT))
 
 
 # Colours and sizes of the team template (Kerem's report).
@@ -387,6 +404,8 @@ def ask_word_to_update(path: Path) -> None:
 if __name__ == "__main__":
     missing_files, page_count = build()
     print(f"wrote {OUTPUT.relative_to(ROOT)}")
+    build_user_guide()
+    print(f"wrote {GUIDE_OUTPUT.relative_to(ROOT)}")
     if page_count is None:
         print("Table of contents not filled (no Word/pywin32 here): press F9 in Word.")
     else:
