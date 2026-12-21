@@ -7,8 +7,8 @@ from hexacopter.common.params import GRAVITY, HexacopterParams
 from hexacopter.common.types import ControlInput, SimulationConfig
 from hexacopter.simulator.engine import SimulationEngine
 from hexacopter.simulator.step import simulate_step
-from hexacopter.ui.config_panel import (FIELDS, EngineControls, PanelLogic, default_texts,
-                                        parse_values)
+from hexacopter.ui.config_panel import (FIELDS, LAYOUT, EngineControls, PanelLogic,
+                                        default_texts, parse_values)
 
 
 def texts_with(**changes):
@@ -20,8 +20,8 @@ def texts_with(**changes):
 def test_every_required_field_is_there():
     names = [f.name for f in FIELDS]
     assert names == ["mass", "arm_length", "ixx", "iyy", "izz", "thrust_factor", "drag_factor",
-                     "x0", "y0", "z0", "vx0", "vy0", "vz0", "dt_model", "dt_control",
-                     "integrator", "control_mode"]
+                     "x0", "y0", "z0", "vx0", "vy0", "vz0", "tx", "ty", "tz",
+                     "dt_model", "dt_control", "integrator", "control_mode"]
     for f in FIELDS:
         assert f.is_choice or f.low <= f.default <= f.high
 
@@ -37,6 +37,20 @@ def test_missing_fields_keep_their_defaults():
     assert params.mass == 2.0
     assert params.arm_length == HexacopterParams().arm_length
     assert config == SimulationConfig()
+
+
+def test_target_position_default_and_values():
+    assert parse_values(default_texts())[1].target_position == (0.0, 0.0, 5.0)
+    config = parse_values(texts_with(tx="10", ty="-3,5", tz="0", control_mode="auto"))[1]
+    assert config.target_position == (10.0, -3.5, 0.0)
+
+
+def test_layout_shows_every_field_once():
+    names = []
+    for column in LAYOUT:
+        for item in column:
+            names += list(item[1]) if isinstance(item, tuple) else [item]
+    assert sorted(names) == sorted(f.name for f in FIELDS)
 
 
 def test_values_are_read_into_the_objects():
@@ -59,6 +73,9 @@ def test_values_are_read_into_the_objects():
     ({"dt_model": "0"}, "Modelling time step must be between 0.0001 and 0.05 s, got 0"),
     ({"dt_control": "-0.01"}, "Controlling time step must be between 0.0001 and 1 s, got -0.01"),
     ({"z0": "-2"}, "Initial z must not be below the ground (z >= 0), got -2"),
+    ({"tz": "-1"}, "Target z must not be below the ground (z >= 0), got -1"),
+    ({"tx": "inf"}, "Target x: 'inf' is not a finite number"),
+    ({"ty": "2000"}, "Target y must be between -1000 and 1000 m, got 2000"),
     ({"dt_control": "0.005", "dt_model": "0.002"},
      "Controlling time step (0.005 s) must be a whole multiple of the modelling time step (0.002 s)"),
     ({"dt_control": "0.001", "dt_model": "0.002"},
@@ -140,7 +157,22 @@ def test_engine_refusing_to_start_is_shown():
     logic, rec = make_logic(fail_start=NotImplementedError("Automatic control is scheduled for phase 3"))
     assert not logic.start(texts_with(control_mode="auto"))
     assert not logic.running
-    assert logic.status == "Could not start: Automatic control is scheduled for phase 3"
+    assert logic.status == "Auto mode is not available yet: Automatic control is scheduled for phase 3"
+
+
+def test_other_engine_errors_are_shown_too():
+    logic, rec = make_logic(fail_start=ValueError("dt_control must be a whole multiple of dt_model"))
+    assert not logic.start(default_texts())
+    assert logic.status == "Could not start: dt_control must be a whole multiple of dt_model"
+    assert logic.status_is_error and not logic.running
+
+
+def test_target_fields_only_in_auto_mode_and_not_while_running():
+    logic, rec = make_logic()
+    assert not logic.target_editable("manual")
+    assert logic.target_editable("auto")
+    logic.start(texts_with(control_mode="auto"))
+    assert logic.running and not logic.target_editable("auto")
 
 
 def test_stop_unlocks_and_reset_uses_the_fields():
