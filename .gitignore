@@ -13,3 +13,6 @@ dist/
 # Built report (python scripts/build_report.py)
 report/*.docx
 measurements/*.csv
+
+# Submission ZIP (python scripts/make_submission.py)
+CMSE443-*-Submission.zip
