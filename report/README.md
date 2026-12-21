@@ -13,6 +13,11 @@ and sections, turns `$...$` equations into Word equations, adds the references f
 becomes a page "TODO: <file> (owner)", so nothing disappears without notice.
 The order is defined in `scripts/build_report.py` (`OUTLINE`); keep this table the same.
 
+The look (title page, fonts, header "CMPE 443 ... · Group · ...", "Page X of Y" footer, tables,
+captions, code) comes from the team template `report/template/reference.docx`, a copy of
+Kerem's formatted report. Change the look there or in `finish_docx()` of the build script,
+never in the built file. The group in the header and in the file name is read from `title.md`.
+
 ## Section order and owners
 
 Owners follow `docs/WORK_SPLIT.md` and the "Report sections" part of each file in `docs/tasks/`.
