@@ -50,7 +50,6 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 | `engine_timing_analysis.md` | Selver | Engine tests; period, jitter, execution time, worst execution time and deadline misses with and without the window, before and after the fix (the 19 % problem) |
 | `integrated_testing.md` | Selver, with everyone | How the parts were joined (PRs #1-#7), what was tried on the whole system, results, screenshots |
 | `user_guide.md` (part) | Selver | "Installation (Selver)" and "Automatic mode" TODO items: Windows build, what the user sees in auto mode |
-| `visualization_testing.md` | Kerem | Move "Testing" out of `visualization_design_and_implementation.md` |
 
 ## Rules for section files
 
@@ -74,5 +73,6 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 | `architecture_data_flow.png` | `scripts/draw_report_diagrams.py` | 3 Conceptual design |
 | `threads_and_periods.png` | `scripts/draw_report_diagrams.py` | 3 Conceptual design |
 | `integrator_error.png` | `scripts/compare_integrators.py` | 5.1 |
-| `visualization_fake_circle.png`, `visualization_real_engine_hover.png` | screenshots (Kerem) | 4.5 |
+| `visualization_fake_circle.png`, `visualization_flight.png` | screenshots (Kerem) | 4.5 (Figures 4.1, 4.2) |
+| `visualization_real_engine_hover.png` | screenshot (Kerem) | 5.3 (Figure 5.2) |
 | `config_panel.png`, `manual_flight.png` | screenshots (Ekrem) | 4.6 (Figures 4.3, 4.4) |
