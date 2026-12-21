@@ -17,8 +17,10 @@ had to pass all automatic tests of the merged result.
 | #8 | 21 Dec | Report (Furkan) | Report sections and build script |
 | #9 | 21 Dec | Target position fields (Ekrem) | Target $x, y, z$ for auto mode in the panel |
 | #11-#13 | 21 Dec | Visualization tests (Kerem) | Mode line, miss-rate alarm in the timing box, demo without panel |
-| #10 | open | PID controller (Selver) | Auto mode: the engine flies to the target |
-| #14 | open | Timing fix (Selver) | Engine in its own process |
+| #10 | 21 Dec | PID controller (Selver) | Auto mode: the engine flies to the target |
+| #14 | 21 Dec | Timing fix (Selver) | Engine in its own process |
+| #15 | 21 Dec | Build and report (Selver) | Windows build, submission ZIP, engine/PID/timing/integration sections |
+| #16 | 21 Dec | Final report (Furkan) | Report built with the team template |
 
 Pull requests #3 and #7 only updated the project status file. Problems found while joining the
 parts:
