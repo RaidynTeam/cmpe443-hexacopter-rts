@@ -1,10 +1,14 @@
 """Tests for the config panel logic (no Ursina window needed)."""
+from dataclasses import replace
+
 import pytest
 
-from hexacopter.common.params import HexacopterParams
-from hexacopter.common.types import SimulationConfig
+from hexacopter.common.params import GRAVITY, HexacopterParams
+from hexacopter.common.types import ControlInput, SimulationConfig
 from hexacopter.simulator.engine import SimulationEngine
-from hexacopter.ui.config_panel import FIELDS, default_texts, parse_values
+from hexacopter.simulator.step import simulate_step
+from hexacopter.ui.config_panel import (FIELDS, EngineControls, PanelLogic, default_texts,
+                                        parse_values)
 
 
 def texts_with(**changes):
@@ -92,3 +96,88 @@ def test_same_time_step_rules_as_the_engine(dt_model, dt_control):
         engine_ok = False
     assert panel_ok == engine_ok
 
+
+# --- PanelLogic: what Start / Stop / Reset do ---
+
+class Recorder:
+    def __init__(self, fail_start=None):
+        self.calls = []
+        self.fail_start = fail_start
+
+    def start(self, params, config):
+        if self.fail_start:
+            raise self.fail_start
+        self.calls.append(("start", params.mass))
+
+    def stop(self):
+        self.calls.append(("stop",))
+
+    def reset(self, params, config):
+        self.calls.append(("reset", params.mass))
+
+
+def make_logic(**kwargs):
+    rec = Recorder(**kwargs)
+    return PanelLogic(rec.start, rec.stop, rec.reset), rec
+
+
+def test_start_with_valid_values_calls_on_start_and_locks():
+    logic, rec = make_logic()
+    assert logic.start(texts_with(mass="2"))
+    assert rec.calls == [("start", 2.0)] and logic.running and not logic.status_is_error
+    assert not logic.start(texts_with(mass="2"))        # second Start while running: ignored
+    assert rec.calls == [("start", 2.0)]
+
+
+def test_invalid_values_do_not_start():
+    logic, rec = make_logic()
+    assert not logic.start(texts_with(mass="-1"))
+    assert rec.calls == [] and not logic.running
+    assert logic.status_is_error and logic.status.startswith("Mass must be between")
+
+
+def test_engine_refusing_to_start_is_shown():
+    logic, rec = make_logic(fail_start=NotImplementedError("Automatic control is scheduled for phase 3"))
+    assert not logic.start(texts_with(control_mode="auto"))
+    assert not logic.running
+    assert logic.status == "Could not start: Automatic control is scheduled for phase 3"
+
+
+def test_stop_unlocks_and_reset_uses_the_fields():
+    logic, rec = make_logic()
+    logic.start(default_texts())
+    logic.stop()
+    assert not logic.running and rec.calls[-1] == ("stop",)
+    assert logic.reset(texts_with(mass="1.2"))
+    assert rec.calls[-1] == ("reset", 1.2) and not logic.running
+    assert not logic.reset(texts_with(dt_model="0"))   # invalid: no reset
+    assert rec.calls[-1] == ("reset", 1.2) and logic.status_is_error
+
+
+# --- EngineControls: the callbacks the window gives to the panel ---
+
+
+def hover(cmd, state, params):
+    return ControlInput(thrust=params.mass * GRAVITY)
+
+
+def test_engine_controls_resume_or_restart():
+    engine = SimulationEngine(HexacopterParams(), SimulationConfig(), controller=hover,
+                              step=simulate_step)
+    controls = EngineControls(engine)
+    try:
+        for _ in range(10):
+            engine._advance(hover)                       # 0.1 s of flight, no thread
+        params, config = parse_values(default_texts())
+        controls.start(params, config)                   # same values: continue
+        controls.stop()
+        assert engine.snapshot().time >= 0.1 - 1e-9
+        heavier = replace(params, mass=2.0)
+        controls.start(heavier, config)                  # new values: new run from t = 0
+        controls.stop()
+        assert engine.params.mass == 2.0
+        assert engine.snapshot().time < 0.1
+        controls.reset(params, config)
+        assert engine.snapshot().time == 0.0 and engine.params.mass == params.mass
+    finally:
+        engine.stop()
