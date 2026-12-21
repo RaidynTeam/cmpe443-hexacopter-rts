@@ -2,7 +2,9 @@
 
     python scripts/make_submission.py                 # uses the built report and program
     python scripts/make_submission.py --build         # builds both first (takes a few minutes)
-    python scripts/make_submission.py --group 07      # file name ...-Group07-...
+
+The group comes from the title page (report/sections/title.md, "Cover Group"), like the
+report's file name; it is "GroupXX" until the team fills it in.
 
 Layout inside CMSE443-GroupXX-Submission.zip:
     CMSE443-GroupXX-Submission/
@@ -18,7 +20,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT = ROOT / "report" / "RTS-TermProject-Report-GroupXX.docx"
+sys.path.insert(0, str(ROOT / "scripts"))
+from build_report import GROUP, OUTPUT as REPORT  # noqa: E402  same group and name as the report
 PROGRAM = ROOT / "dist" / "HexacopterRTS"
 USER_GUIDE = ROOT / "report" / "sections" / "user_guide.md"
 
@@ -32,7 +35,6 @@ def tracked_files():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--group", default="XX", help="group number for the file names")
     parser.add_argument("--build", action="store_true", help="build the report and the program first")
     args = parser.parse_args()
     if args.build:
@@ -43,10 +45,10 @@ def main():
         if not path.exists():
             sys.exit(f"missing {path.relative_to(ROOT)}: run {how} (or use --build)")
 
-    top = f"CMSE443-Group{args.group}-Submission"
+    top = f"CMSE443-{GROUP}-Submission"
     target = ROOT / f"{top}.zip"
     entries = [
-        (REPORT, REPORT.name.replace("GroupXX", f"Group{args.group}")),
+        (REPORT, REPORT.name),
         (ROOT / "README.md", "README.md"),
         (USER_GUIDE, "USER_GUIDE.md"),
         (ROOT / "requirements.txt", "requirements.txt"),
