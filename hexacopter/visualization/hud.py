@@ -50,8 +50,25 @@ def format_parameters(params: HexacopterParams, config: SimulationConfig) -> str
     ])
 
 
-def format_osd(state: HexacopterState, params: HexacopterParams) -> str:
-    """FPV-style on-screen display: altitude, speeds, attitude, thrust."""
+MISS_ALARM_PERCENT = 1.0   # timing box turns red above this share of missed deadlines
+
+
+def format_mode(config: SimulationConfig) -> str:
+    """Control mode and integrator; in auto mode also the target position of the PID.
+
+    At most 52 characters (the widest OSD line) for targets within the panel's
+    +-1000 m range, so it fits the OSD box, which is sized once when the window opens.
+    """
+    text = f"MODE {config.control_mode.upper()} | {config.integrator.upper()}"
+    if config.control_mode == "auto":
+        tx, ty, tz = config.target_position
+        text += f" | TARGET {tx:+.1f} {ty:+.1f} {tz:+.1f} m"
+    return text
+
+
+def format_osd(state: HexacopterState, params: HexacopterParams,
+               config: SimulationConfig | None = None) -> str:
+    """FPV-style on-screen display: altitude, speeds, attitude, thrust, and the mode line."""
     x, y, z = state.position
     vx, vy, vz = state.velocity
     phi, theta, psi = (math.degrees(a) for a in state.attitude)
@@ -61,18 +78,33 @@ def format_osd(state: HexacopterState, params: HexacopterParams) -> str:
     mean_speed = float(sum(state.rotor_speeds)) / 6.0
     # Thrust grows with speed squared, so this is the share of the maximum thrust.
     thrust = 100.0 * (mean_speed / params.max_rotor_speed) ** 2 if params.max_rotor_speed else 0.0
-    return "\n".join([
+    lines = [
         f"ALT {z:7.2f} m   VS {vz:+6.2f} m/s   GS {ground_speed:6.2f} m/s",
         f"ROLL {phi:+6.1f}   PITCH {theta:+6.1f}   YAW {psi:+7.1f}   HDG {heading:05.1f}",
         f"POS x {x:+8.2f}  y {y:+8.2f}   T {state.time:7.2f} s",
         f"THRUST {thrust:5.1f} %   ROTOR {mean_speed:5.0f} rad/s (hover {hover:.0f})",
-    ])
+    ]
+    if config is not None:
+        lines.append(format_mode(config))
+    return "\n".join(lines)
+
+
+def miss_percentage(stats: dict) -> float:
+    """Missed deadlines as a percentage of the engine cycles (0 before the first cycle)."""
+    cycles = stats.get("cycles", 0)
+    return 100.0 * stats.get("deadline_misses", 0) / cycles if cycles else 0.0
+
+
+def timing_alarm(stats: dict, limit: float = MISS_ALARM_PERCENT) -> bool:
+    """True when more than `limit` percent of the engine deadlines were missed."""
+    return miss_percentage(stats) > limit
 
 
 def format_timing(stats: dict, screen: dict | None = None) -> str:
     """Timing of the engine thread (from engine.timing_stats()) and of the screen task.
 
     A worker error is not shown here; the app prints it on the status line.
+    The app colours the box red when timing_alarm(stats) is True.
     """
     lines = [
         "TIMING (engine)",
@@ -82,6 +114,7 @@ def format_timing(stats: dict, screen: dict | None = None) -> str:
         f"WCET       {stats.get('worst_execution_time', 0.0) * 1000:7.3f} ms",
         f"misses     {stats.get('deadline_misses', 0):7d}",
         f"cycles     {stats.get('cycles', 0):7d}",
+        f"miss rate  {miss_percentage(stats):7.2f} %",
     ]
     if screen:
         lines += [

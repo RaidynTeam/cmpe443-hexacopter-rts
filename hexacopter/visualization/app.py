@@ -295,9 +295,10 @@ def run(engine, params, config, *, start: bool = False) -> None:
             cloud.z = frames.wrap_around(cloud.base[1] + WIND[1] * t, cz, CLOUD_EXTENT)
 
         stats = engine.timing_stats()
-        osd_text.text = hud.format_osd(state, current_params)
+        osd_text.text = hud.format_osd(state, current_params, current_config)
         params_text.text = hud.format_parameters(current_params, current_config)
         timing_text.text = hud.format_timing(stats, timer.stats())
+        timing_text.color = color.rgb32(255, 90, 90) if hud.timing_alarm(stats) else color.white
         table_text.text = hud.format_history_table(engine.history.snapshot())
         if last["start_error"]:
             status_text.text = "Could not start: " + last["start_error"]
