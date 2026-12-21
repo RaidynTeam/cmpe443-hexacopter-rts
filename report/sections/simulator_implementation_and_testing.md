@@ -34,10 +34,10 @@ Runge-Kutta 4 combines four slopes:
 $$
 \begin{aligned}
 k_1 &= f(\mathbf{x}_n) \\
-k_2 &= f(\mathbf{x}_n + \tfrac{\Delta t}{2} k_1) \\
-k_3 &= f(\mathbf{x}_n + \tfrac{\Delta t}{2} k_2) \\
+k_2 &= f(\mathbf{x}_n + \frac{\Delta t}{2} k_1) \\
+k_3 &= f(\mathbf{x}_n + \frac{\Delta t}{2} k_2) \\
 k_4 &= f(\mathbf{x}_n + \Delta t\, k_3) \\
-\mathbf{x}_{n+1} &= \mathbf{x}_n + \tfrac{\Delta t}{6}(k_1 + 2k_2 + 2k_3 + k_4)
+\mathbf{x}_{n+1} &= \mathbf{x}_n + \frac{\Delta t}{6}(k_1 + 2k_2 + 2k_3 + k_4)
 \end{aligned}
 $$
 
@@ -98,9 +98,7 @@ final position and the reference position. The script is `scripts/compare_integr
 | 0.010 | 5.566·10⁻² | 1.074·10⁻¹⁰ |
 | 0.020 | 1.104·10⁻¹ | 1.716·10⁻⁹ |
 
-![Euler and RK4 position error for different time steps](../figures/integrator_error.png)
-
-*Figure 2. Position error after 2 s against the time step, on logarithmic axes.*
+![Figure 4.2. Euler and RK4 position error after 2 s against the time step, on logarithmic axes.](../figures/integrator_error.png){width=100%}
 
 When the time step is halved, the Euler error is halved, as expected for a first-order method. From
 0.02 s to 0.01 s the RK4 error becomes 16 times smaller, as expected for a fourth-order method.
