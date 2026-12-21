@@ -45,6 +45,16 @@ window.
 * **Middle: settings panel.** The settings panel of the user interface (section 4.6) opens and
   closes with Tab in the free band between the top and bottom boxes.
 
+Figure 4.2 shows the full program (`python main.py`) during a keyboard flight with the panel
+closed. W and D are held, so the vehicle is at the 25° pitch and roll limits of the keyboard
+control and flies forward and to the right. The FPV horizon is tilted by the roll and lies
+above the view because the nose is down. The chase view shows the tilted vehicle. The flight
+was driven by a script that sends the same key events to Ursina as the keyboard
+(Tab, Space, W, D) and clicks the panel's buttons. The same script saved the screenshots
+while the engine was running, which costs time on the main thread.
+
+![Figure 4.2. Keyboard flight in the full program: W and D held, pitch and roll at +25°, 5.55 m altitude, ground speed 9.75 m/s. The timing box is red because 2.97 % of the engine deadlines (18 of 606) were missed with the window open (section 5.2).](../figures/visualization_flight.png){width=100%}
+
 ## Coordinate frames
 
 The simulator uses the E-frame: x forward, y left, z up (right-handed). Ursina uses x right,
