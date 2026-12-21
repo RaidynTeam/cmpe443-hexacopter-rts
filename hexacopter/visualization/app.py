@@ -170,11 +170,14 @@ def _chase_camera(target_parent):
 
 
 # ------------------------------------------------------------------- the app
-def run(engine, params, config, *, start: bool = False) -> None:
+def run(engine, params, config, *, start: bool = False, panel: bool = True) -> None:
     """Open the window and run the render loop until the user closes it.
 
     start: call engine.start() shortly after the window opens. Normally False: the
     user starts the run with the Start button of the settings panel (hexacopter/ui).
+    panel: show the settings panel. The demo scripts pass panel=False, start=True: they
+    give the engine their own initial state, which the panel's Start would replace
+    with the panel's default values.
     """
     import sys
 
@@ -237,7 +240,7 @@ def run(engine, params, config, *, start: bool = False) -> None:
     # Settings panel with Start/Stop/Reset (Tab opens/closes it). Owner: UI (Ekrem).
     from hexacopter.ui.config_panel import ConfigPanel, EngineControls
     controls = EngineControls(engine)
-    panel = ConfigPanel(controls.start, controls.stop, controls.reset)
+    settings = ConfigPanel(controls.start, controls.stop, controls.reset) if panel else None
 
     def add_panel(text, pad=0.012):
         """Dark quad behind a text block (call after the text is set).
@@ -265,7 +268,8 @@ def run(engine, params, config, *, start: bool = False) -> None:
         try:
             from hexacopter.common.types import PilotCommand
             from hexacopter.control.manual import keys_to_command
-            keys = {} if panel.is_typing else held_keys   # typing in a field: no flight keys
+            typing = settings is not None and settings.is_typing
+            keys = {} if typing else held_keys           # typing in a field: no flight keys
             command = keys_to_command(keys, last["command"] or PilotCommand())
         except NotImplementedError:
             last["keys"] = False   # keyboard mapping not written yet: stop asking
