@@ -79,8 +79,13 @@ computation ends before the next release.
   lock). Without the window the engine meets its deadlines: 0 misses in 500 releases with
   Euler and with RK4, worst execution time 1.67 ms and 1.77 ms (`docs/phase1-engine.md`).
   With the 3D window open, a first measurement showed about 19 % deadline misses and a worst
-  execution time of 41 ms, because the render loop holds the interpreter. TODO (Selver): final
-  measurement and the chosen fix, see chapter 5.
+  execution time of 41 ms, because the render loop holds the interpreter. Panda3D's
+  `renderFrame()` keeps it for about 15 ms per frame, longer than the 10 ms period. The fix
+  runs the engine in its own process with its own interpreter (`ProcessEngine`, Section 4.3),
+  with the same methods, shared memory for the state and a pipe for Start, Stop and Reset. In
+  60 s runs with the window the misses fell from 21.50 % to 0.00 % in manual mode and from
+  31.93 % to 0.02 % in auto mode, and the worst execution time from 16.5-20.7 ms to 4.6-4.9 ms
+  (Section 5.2).
 * **Control input held during the control period.** The rotor speeds are constant during each
   control period, as in a real flight controller that updates its outputs once per period.
 * **Ground.** The simulator keeps the vehicle at $z \ge 0$; on the ground with less thrust than

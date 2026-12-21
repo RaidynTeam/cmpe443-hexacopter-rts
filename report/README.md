@@ -27,29 +27,23 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 | 3 Conceptual design | | `conceptual_design.md` | Furkan (Selver reviews and adds the final timing) | draft |
 | 4 Description of the program implementation | 4.1 Mathematical model | `mathematical_model.md` | Furkan | done |
 | | 4.2 Simulator implementation | `simulator_implementation.md` | Furkan | done |
-| | 4.3 Real-time engine | `engine_implementation.md` | Selver | **missing** |
-| | 4.4 PID controller | `pid_controller.md` | Selver | **missing** |
+| | 4.3 Real-time engine | `engine_implementation.md` | Selver | done |
+| | 4.4 PID controller | `pid_controller.md` | Selver | done |
 | | 4.5 Visualization | `visualization_design_and_implementation.md` | Kerem | done |
 | | 4.6 User interface and keyboard control | `user_interface.md` | Ekrem | done |
 | 5 Description of testing | 5.1 Simulator tests | `simulator_testing.md` | Furkan | done |
-| | 5.2 Engine tests and timing analysis | `engine_timing_analysis.md` | Selver | **missing** |
+| | 5.2 Engine tests and timing analysis | `engine_timing_analysis.md` | Selver | done |
 | | 5.3 Visualization tests | `visualization_testing.md` | Kerem | done |
 | | 5.4 User interface tests | `user_interface_testing.md` | Ekrem | done |
-| | 5.5 Integration and integrated testing | `integrated_testing.md` | Selver, with everyone | **missing** |
-| 6 Instruction to a user | | `user_guide.md` | Ekrem (use, key map); Selver (installation, Windows build) | draft (Ekrem's part done; installation and auto mode are TODO for Selver) |
+| | 5.5 Integration and integrated testing | `integrated_testing.md` | Selver, with everyone | done |
+| 6 Instruction to a user | | `user_guide.md` | Ekrem (use, key map); Selver (installation, Windows build) | done |
 | 7 Conclusion | | `conclusion.md` | Furkan (everyone gives their numbers) | draft (final numbers are TODO) |
 | References | | generated from `docs/REFERENCES.md` | Furkan | done |
 | Appendix: source code | | generated from `hexacopter/**/*.py` and `main.py` | - | done |
 
 ### Still missing
 
-| File | Owner | Content |
-|---|---|---|
-| `engine_implementation.md` | Selver | Engine thread, release schedule, locks, history, timing statistics, Start/Stop/Reset |
-| `pid_controller.md` | Selver | Cascaded PID: structure, gains, anti-windup (bonus) |
-| `engine_timing_analysis.md` | Selver | Engine tests; period, jitter, execution time, worst execution time and deadline misses with and without the window, before and after the fix (the 19 % problem) |
-| `integrated_testing.md` | Selver, with everyone | How the parts were joined (PRs #1-#7), what was tried on the whole system, results, screenshots |
-| `user_guide.md` (part) | Selver | "Installation (Selver)" and "Automatic mode" TODO items: Windows build, what the user sees in auto mode |
+None: every section file exists.
 
 ## Rules for section files
 
@@ -76,3 +70,6 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 | `visualization_fake_circle.png`, `visualization_flight.png` | screenshots (Kerem) | 4.5 (Figures 4.1, 4.2) |
 | `visualization_real_engine_hover.png` | screenshot (Kerem) | 5.3 (Figure 5.2) |
 | `config_panel.png`, `manual_flight.png` | screenshots (Ekrem) | 4.6 (Figures 4.3, 4.4) |
+| `pid_flight.png` | `scripts/pid_step_response.py` | 4.4 (Figure 4.5) |
+| `timing_histograms.png`, `timing_table.md`, `timing_table_battery.md` | `scripts/measure_timing.py`, then `scripts/plot_timing.py` | 5.2 (Figure 5.3) |
+| `integrated_manual.png`, `integrated_auto.png` | `scripts/integrated_test.py` (screenshots of the real window) | 5.5 (Figures 5.4, 5.5) |

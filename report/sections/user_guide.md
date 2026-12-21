@@ -1,18 +1,38 @@
 # Instruction to a User
 
-## Installation (Selver)
+## Installation
 
-TODO (Selver): installation on Windows and the PyInstaller build that runs on a PC without
-Python (where to find the program in the submission ZIP and how to start it).
+**The ready program (no Python needed).** The submission ZIP contains the folder
+`program/HexacopterRTS`. Unzip the ZIP anywhere, for example on the desktop, and double-click
+`program/HexacopterRTS/HexacopterRTS.exe`. Keep the folder together: the `.exe` needs the
+`_internal` folder next to it (about 190 MB with Python, Ursina and Panda3D inside). It runs on
+64-bit Windows 10 or 11 with an OpenGL graphics driver. Nothing is installed and nothing is
+written outside the folder. Because the program is not signed, Windows SmartScreen may ask
+first: choose *More info*, then *Run anyway*.
 
-Running from the source code needs Python 3.12 or newer (Ursina needs 3.12+). In a command
-window, in the project folder:
+Task Manager shows two `HexacopterRTS` processes while the program runs: the window, and the
+real-time engine, which runs in its own process (Section 5.2 explains why). Closing the window
+ends both.
+
+**From the source code.** This needs Python 3.12 or newer (Ursina needs 3.12+). In a command
+window, in the project folder (`source/` in the ZIP):
 
 ```
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+**Building the program and the ZIP.** With the environment above:
+
+```
+python scripts/build_windows.py
+python scripts/make_submission.py
+```
+
+The first command makes `dist/HexacopterRTS` with PyInstaller (a few minutes). The second
+packs the report, this guide, `requirements.txt`, the program and the source code into
+`CMSE443-GroupXX-Submission.zip`; with `--build` it builds the report and the program first.
 
 ## Starting the program
 
@@ -99,7 +119,23 @@ holds its altitude and attitude.
 ## Automatic mode
 
 Select **auto** as control mode, set the target position, and press **Start**. The PID
-controller then flies the vehicle to the target; the flight keys are not used. If the PID is
-not available in this version, the panel shows "Auto mode is not available yet: …".
+controller then flies the vehicle to the target; the flight keys are not used. The three target
+fields can be changed only in auto mode and only while the engine is stopped.
 
-TODO (Selver): describe what the user sees in auto mode once the PID is connected to the engine.
+What you see after Start, for example from the ground to the target (5, −3, 4):
+
+1. The rotors speed up and the vehicle lifts off and climbs.
+2. At the same time it leans towards the target: nose down to go forward ($+x$), rolled right to
+   go right ($-y$). The horizon in the main view tilts the other way. The lean stays small,
+   about 13° at most for this target, because the controller limits the horizontal
+   acceleration to 2 m/s².
+3. Close to the target it levels out and slows down. It does not fly past the target: in our
+   test the largest overshoot was 2 cm, in height. After about 5.5 s it is within 0.1 m of
+   the target and then hovers there; the position in the top centre
+   shows the target values.
+4. The nose keeps pointing where it pointed at Start: the controller holds that heading.
+
+**Stop** freezes the vehicle in the air; **Start** continues from there. **Reset** puts it back
+at the initial position. To fly to a new target, press **Stop**, type the new target and press
+**Start**: because the values changed, the engine is reset first, so the flight starts again
+from the initial position, not from where the vehicle was.

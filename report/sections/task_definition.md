@@ -66,5 +66,5 @@ equations, the rotor layout and the sources of the parameter values are given in
 | Visualization every 0.05 s | Screen task on a fixed 0.05 s grid in the main thread |
 | Safe data sharing between threads | State, pilot command and history are read and written only under locks |
 | Input checking | Every input has a range; invalid values give an error message and do not start the system |
-| Platform | Windows; Python 3.12-3.14 (Ursina needs 3.12 or newer). A PyInstaller build for a PC without Python is planned (TODO: Selver) |
+| Platform | Windows; Python 3.12-3.14 (Ursina needs 3.12 or newer). A PyInstaller build runs on a PC without Python (`program/HexacopterRTS` in the submission, Chapter 6) |
 | Delivery | Report, source code and build in `CMSE443-GroupXX-Submission.zip`, submitted before Mon 28 Dec 2026, 14:30, followed by a live demo |

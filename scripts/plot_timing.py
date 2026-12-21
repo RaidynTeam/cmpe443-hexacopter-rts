@@ -7,6 +7,7 @@ before (engine thread in the window process, Python's 5 ms switch interval),
 fix_a (the same with a 1 ms switch interval) and after (ProcessEngine) and writes
     report/figures/timing_histograms.png   periods and execution times, with the window
     report/figures/timing_table.md         the before/after table (pipe table)
+    report/figures/timing_table_battery.md the same on battery power (labels battery_*)
 """
 import csv
 import json
@@ -57,6 +58,22 @@ def table():
     return "\n".join(lines) + "\n"
 
 
+def battery_table():
+    """The same comparison on battery power (Windows "Silent" plan: slower CPU and GPU)."""
+    lines = ["| Run | Version | Misses | Worst period (ms) | Jitter std (ms) | WCET (ms) "
+             "| renderFrame median / 99 % (ms) | Frames/s |",
+             "|-------------|---------------|-----------------|------|------|------|----------|-----|"]
+    for mode in ("manual", "auto"):
+        for label, name in (("battery_before", "Engine thread"), ("battery_after", "Engine process")):
+            s = summary(label, mode, "window")
+            lines.append(
+                f"| {mode}, window | {name} | {s['deadline_misses']} of {s['releases']} "
+                f"({s['miss_percent']:.2f} %) | {s['worst_period_ms']:.2f} | {s['jitter_std_ms']:.2f} "
+                f"| {s['wcet_ms']:.2f} | {s['render_median_ms']:.1f} / {s['render_p99_ms']:.1f} "
+                f"| {s['render_fps']:.0f} |")
+    return "\n".join(lines) + "\n"
+
+
 def histograms():
     plt.rcParams.update({"font.size": 9, "text.color": TEXT, "axes.labelcolor": TEXT,
                          "xtick.color": TEXT, "ytick.color": TEXT})
@@ -92,8 +109,10 @@ def histograms():
 
 def main():
     (FIGURES / "timing_table.md").write_text(table(), encoding="utf-8")
+    (FIGURES / "timing_table_battery.md").write_text(battery_table(), encoding="utf-8")
     histograms()
     print(table())
+    print(battery_table())
     print("wrote", FIGURES / "timing_histograms.png", "and timing_table.md")
 
 

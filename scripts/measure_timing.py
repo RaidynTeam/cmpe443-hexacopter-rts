@@ -62,11 +62,25 @@ def run_window(engine, params, config, seconds):
     from ursina import application
     from hexacopter.visualization import app
 
-    frames = {"count": 0, "first": None, "last": None}
+    frames = {"count": 0, "first": None, "last": None, "render": []}
     original = app.Ursina
 
     def ursina_with_timer(*args, **kwargs):
         instance = original(*args, **kwargs)
+        base = application.base
+        engine3d = base.graphicsEngine
+
+        class TimedRender:
+            """Measures Panda3D's renderFrame(): the C++ call that draws one frame."""
+            def __getattr__(self, name):
+                return getattr(engine3d, name)
+
+            def renderFrame(self):
+                start = time.perf_counter()
+                engine3d.renderFrame()
+                if frames["first"] is not None:
+                    frames["render"].append(time.perf_counter() - start)
+        base.graphicsEngine = TimedRender()
 
         def watch(task):
             now = time.perf_counter()
@@ -90,7 +104,7 @@ def run_window(engine, params, config, seconds):
         app.Ursina = original
         engine.stop()
     span = (frames["last"] or 0) - (frames["first"] or 0)
-    return frames["count"] / span if span > 0 else None
+    return (frames["count"] / span if span > 0 else None), frames["render"]
 
 
 def summarize(rows, period, fps):
@@ -123,8 +137,8 @@ def measure(mode, window, seconds, label, switch_interval, kind="process"):
     engine = (ProcessEngine if kind == "process" else SimulationEngine)(params, config)
     engine.release_log = []
     try:
-        fps = (run_window(engine, params, config, seconds) if window
-               else run_headless(engine, seconds))
+        fps, render = (run_window(engine, params, config, seconds) if window
+                       else (run_headless(engine, seconds), []))
         stats = engine.timing_stats()
     finally:
         if kind == "process":
@@ -150,6 +164,12 @@ def measure(mode, window, seconds, label, switch_interval, kind="process"):
     summary = dict(run=name, label=label, mode=mode, window=window, engine=kind, seconds=seconds,
                    switch_interval_ms=sys.getswitchinterval() * 1000,
                    **summarize(rows, period, fps))
+    if render:   # how long one frame keeps the main thread (and the GIL) busy
+        render_ms = sorted(r * 1000 for r in render)
+        summary.update(render_frames=len(render_ms),
+                       render_median_ms=statistics.median(render_ms),
+                       render_p99_ms=render_ms[int(.99 * (len(render_ms) - 1))],
+                       render_max_ms=render_ms[-1])
     if stats["error"]:
         summary["error"] = stats["error"]
     with open(OUT / f"{name}.json", "w") as f:
@@ -159,6 +179,9 @@ def measure(mode, window, seconds, label, switch_interval, kind="process"):
 
 def print_summary(s):
     fps = f", render {s['render_fps']:.0f} fps" if s["render_fps"] else ""
+    if s.get("render_frames"):
+        fps += (f", renderFrame median {s['render_median_ms']:.1f} ms, 99 % "
+                f"{s['render_p99_ms']:.1f} ms, max {s['render_max_ms']:.1f} ms")
     print(f"{s['run']}: {s['deadline_misses']} misses of {s['releases']} releases "
           f"({s['miss_percent']:.2f} %; {s['late']} late, {s['skipped']} skipped){fps}\n"
           f"  period mean {s['mean_period_ms']:.3f} ms, worst {s['worst_period_ms']:.2f} ms, "
