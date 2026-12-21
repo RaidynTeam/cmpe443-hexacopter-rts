@@ -1,6 +1,6 @@
 # Instruction to a User
 
-## Installation (Selver)
+## Installation
 
 **The ready program (no Python needed).** The submission ZIP contains the folder
 `program/HexacopterRTS`. Unzip the ZIP anywhere, for example on the desktop, and double-click
