@@ -1,0 +1,22 @@
+{
+ "run": "before_manual_headless",
+ "label": "before",
+ "mode": "manual",
+ "window": false,
+ "seconds": 60.0,
+ "switch_interval_ms": 5.0,
+ "cycles": 6004,
+ "releases": 6004,
+ "deadline_misses": 0,
+ "late": 0,
+ "skipped": 0,
+ "miss_percent": 0.0,
+ "mean_period_ms": 10.000016858237244,
+ "worst_period_ms": 11.493400001199916,
+ "jitter_std_ms": 0.27995982780686013,
+ "jitter_max_ms": 1.493400001199916,
+ "mean_execution_ms": 0.9990564457336776,
+ "p99_execution_ms": 1.3108999992255121,
+ "wcet_ms": 6.917499995324761,
+ "render_fps": null
+}

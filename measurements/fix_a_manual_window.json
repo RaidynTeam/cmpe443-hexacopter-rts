@@ -1,0 +1,22 @@
+{
+ "run": "fix_a_manual_window",
+ "label": "fix_a",
+ "mode": "manual",
+ "window": true,
+ "seconds": 60.0,
+ "switch_interval_ms": 1.0,
+ "cycles": 6002,
+ "releases": 6002,
+ "deadline_misses": 1180,
+ "late": 1180,
+ "skipped": 0,
+ "miss_percent": 19.660113295568145,
+ "mean_period_ms": 10.00031386435402,
+ "worst_period_ms": 22.645799996098503,
+ "jitter_std_ms": 5.309826566265316,
+ "jitter_max_ms": 12.645799996098503,
+ "mean_execution_ms": 2.100165578102139,
+ "p99_execution_ms": 12.553999986266717,
+ "wcet_ms": 17.689600004814565,
+ "render_fps": 45.34707077495451
+}
