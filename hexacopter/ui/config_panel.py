@@ -4,7 +4,7 @@ Owner: User interface.
 
 Inputs: mass, arm length, inertias, thrust/drag factors, initial position
 and velocity, time step for modelling, time step for controlling,
-integrator (Euler / RK4), control mode (manual / auto PID).
+integrator (Euler / RK4), control mode (manual / auto PID), PID target position.
 Buttons: Start, Stop, Reset.
 
 This part has no Ursina import: FIELDS describes every input and parse_values()
@@ -63,6 +63,10 @@ FIELDS = (
     Field("vx0", "Initial vx", "m/s", _CONFIG.initial_velocity[0], -50.0, 50.0),
     Field("vy0", "Initial vy", "m/s", _CONFIG.initial_velocity[1], -50.0, 50.0),
     Field("vz0", "Initial vz", "m/s", _CONFIG.initial_velocity[2], -50.0, 50.0),
+    # Target of the automatic (PID) mode (SimulationConfig.target_position)
+    Field("tx", "Target x", "m", _CONFIG.target_position[0], -1000.0, 1000.0),
+    Field("ty", "Target y", "m", _CONFIG.target_position[1], -1000.0, 1000.0),
+    Field("tz", "Target z", "m", _CONFIG.target_position[2], 0.0, 1000.0),
     # Time steps and choices (SimulationConfig)
     Field("dt_model", "Modelling time step", "s", _CONFIG.dt_model, 1e-4, 0.05),
     Field("dt_control", "Controlling time step", "s", _CONFIG.dt_control, 1e-4, 1.0),
@@ -86,7 +90,7 @@ def _number(field: Field, text: str) -> float:
         raise ValueError(f"{field.label}: '{text}' is not a number") from None
     if not isfinite(value):
         raise ValueError(f"{field.label}: '{text}' is not a finite number")
-    if field.name == "z0" and value < 0:
+    if field.name in ("z0", "tz") and value < 0:
         raise ValueError(f"{field.label} must not be below the ground (z >= 0), got {value:g}")
     if not field.low <= value <= field.high:
         unit = f" {field.unit}" if field.unit else ""
@@ -120,6 +124,7 @@ def parse_values(texts: dict[str, str]) -> tuple[HexacopterParams, SimulationCon
     config = replace(_CONFIG,
                      initial_position=(values["x0"], values["y0"], values["z0"]),
                      initial_velocity=(values["vx0"], values["vy0"], values["vz0"]),
+                     target_position=(values["tx"], values["ty"], values["tz"]),
                      dt_model=values["dt_model"], dt_control=values["dt_control"],
                      integrator=values["integrator"], control_mode=values["control_mode"])
 
@@ -166,12 +171,19 @@ class PanelLogic:
             return False
         try:
             self.on_start(params, config)
-        except Exception as exc:  # e.g. auto mode before the PID controller exists
+        except NotImplementedError as exc:  # auto mode before the PID is in the engine
+            self._say(f"Auto mode is not available yet: {exc}", error=True)
+            return False
+        except Exception as exc:
             self._say(f"Could not start: {exc}", error=True)
             return False
         self.running = True
         self._say("Running - Stop to change values")
         return True
+
+    def target_editable(self, control_mode: str) -> bool:
+        """The target fields are used only in auto mode, and locked while running."""
+        return control_mode == "auto" and not self.running
 
     def stop(self) -> None:
         if self.running:
@@ -218,8 +230,17 @@ PANEL_KEY = "tab"         # opens / closes the panel
 RESET_KEY = "r"           # same as the Reset button
 ROW = 0.032               # row height [UI units, window height = 1]
 # The panel fills the free band between the HUD boxes of app.py: below the
-# parameters box (y = 0.28), above the chase view (y = -0.15) and the table (y = -0.24).
-TOP, BOTTOM = 0.275, -0.15
+# parameters box (y = 0.28) and above the chase view (y = -0.15) and the table (y = -0.24).
+TOP, BOTTOM = 0.275, -0.09
+TARGET_FIELDS = ("tx", "ty", "tz")
+# Rows of the two columns: a name is one field, a tuple is (label, three fields, unit).
+LAYOUT = (
+    ("mass", "arm_length", "ixx", "iyy", "izz", "thrust_factor", "drag_factor"),
+    (("Initial position", ("x0", "y0", "z0"), "m"),
+     ("Initial velocity", ("vx0", "vy0", "vz0"), "m/s"),
+     ("Target (auto)", TARGET_FIELDS, "m"),
+     "dt_model", "dt_control", "integrator", "control_mode"),
+)
 HINT_SCALE = 0.65        # text size of the one-line hint
 FONT = "VeraMono.ttf"
 
@@ -250,37 +271,31 @@ class ConfigPanel:
 
         self.inputs: dict[str, InputField] = {}
         self.groups: dict[str, ButtonGroup] = {}
-        numbers = [f for f in FIELDS if not f.is_choice]
-        columns = (numbers[:7], numbers[7:])              # hexacopter | initial state + dt
-        for col, fields in enumerate(columns):
+        for col, rows in enumerate(LAYOUT):
             x0 = -0.57 + col * 0.59
-            for row, field in enumerate(fields):
+            for row, item in enumerate(rows):
                 y = TOP - 0.06 - row * ROW
-                Text(field.label, parent=self.root, font=FONT, position=(x0, y), origin=(-0.5, 0),
-                     scale=0.62)
-                box = InputField(parent=self.root, default_value=default_texts()[field.name],
-                                 position=(x0 + 0.34, y), scale=(0.15, 0.027), character_limit=12)
-                box.limit_content_to = "0123456789.,-+eE"
-                box.text_field.scale *= 0.8                   # text fits the lower box
-                box.submit_on = ["enter"]
-                box.on_submit = lambda: None              # Enter just leaves the field
-                Text(field.unit, parent=self.root, font=FONT, position=(x0 + 0.425, y),
-                     origin=(-0.5, 0), scale=0.55, color=color.light_gray)
-                self.inputs[field.name] = box
+                if isinstance(item, tuple):               # x, y, z on one row
+                    label, names, unit = item
+                    self._label(Text, label, x0, y)
+                    for i, name in enumerate(names):
+                        self._box(InputField, name, x0 + 0.205 + i * 0.08, y, 0.072)
+                    self._unit(Text, color, unit, x0 + 0.445, y)
+                    continue
+                field = FIELD_BY_NAME[item]
+                self._label(Text, field.label, x0, y)
+                if field.is_choice:
+                    self.groups[item] = ButtonGroup(field.choices, default=field.default,
+                                                    parent=self.root,
+                                                    position=(x0 + 0.27, y + 0.014), scale=0.028)
+                else:
+                    self._box(InputField, item, x0 + 0.34, y, 0.15)
+                    self._unit(Text, color, field.unit, x0 + 0.425, y)
         boxes = list(self.inputs.values())
         for box, following in zip(boxes, boxes[1:]):
             box.next_field = following                    # Tab inside a field: next field
 
-        y = TOP - 0.06 - 8 * ROW - 0.008
-        for i, field in enumerate(f for f in FIELDS if f.is_choice):
-            x0 = -0.57 + i * 0.59
-            Text(field.label, parent=self.root, font=FONT, position=(x0, y), origin=(-0.5, 0),
-                 scale=0.62)
-            self.groups[field.name] = ButtonGroup(field.choices, default=field.default,
-                                                  parent=self.root, position=(x0 + 0.27, y + 0.014),
-                                                  scale=0.028)
-
-        y -= 1.3 * ROW
+        y = TOP - 0.06 - len(LAYOUT[0]) * ROW - 0.012
         self.buttons = {}
         for i, (name, action) in enumerate((("Start", self.start), ("Stop", self.stop),
                                             ("Reset", self.reset))):
@@ -294,7 +309,25 @@ class ConfigPanel:
         self.hint = Text("", parent=camera.ui, font=FONT, origin=(0, 0), position=(0, 0.33),
                          scale=HINT_SCALE)
         self.root.enabled = open_at_start
+        # Switching manual/auto greys the target fields in or out.
+        self.groups["control_mode"].on_value_changed = self._show
         self._show()
+
+    def _label(self, Text, text, x, y):
+        Text(text, parent=self.root, font=FONT, position=(x, y), origin=(-0.5, 0), scale=0.62)
+
+    def _unit(self, Text, color, unit, x, y):
+        Text(unit, parent=self.root, font=FONT, position=(x, y), origin=(-0.5, 0), scale=0.55,
+             color=color.light_gray)
+
+    def _box(self, InputField, name, x, y, width):
+        box = InputField(parent=self.root, default_value=default_texts()[name],
+                         position=(x, y), scale=(width, 0.027), character_limit=12)
+        box.limit_content_to = "0123456789.,-+eE"
+        box.text_field.scale *= 0.8                       # text fits the lower box
+        box.submit_on = ["enter"]
+        box.on_submit = lambda: None                      # Enter just leaves the field
+        self.inputs[name] = box
 
     # --- what the rest of the app needs
     @property
@@ -346,12 +379,14 @@ class ConfigPanel:
         """Lock the fields while running and refresh the status texts."""
         color = self._color
         locked = self.logic.running
-        for box in self.inputs.values():
-            if locked:
+        target_ok = self.logic.target_editable(self.groups["control_mode"].value)
+        for name, box in self.inputs.items():
+            off = locked or (name in TARGET_FIELDS and not target_ok)
+            if off:
                 box.active = False
-            box.text_field.ignore_input = locked
-            box.disabled = locked
-            box.color = color.rgba32(60, 60, 60, 255) if locked else color.black66
+            box.text_field.ignore_input = off
+            box.disabled = off
+            box.color = color.rgba32(60, 60, 60, 255) if off else color.black66
         for group in self.groups.values():
             group.ignore_input = locked
         self.buttons["Start"].disabled = locked
