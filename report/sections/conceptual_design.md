@@ -23,13 +23,13 @@ part was not ready yet (for example the fake engine of the visualization).
 ![Figure 3.1. The parts of the system and the data between them.](../figures/architecture_data_flow.png){width=100%}
 
 | Part | Gives | Takes | Interface |
-|---|---|---|---|
-| User interface: keyboard (`control/manual.py`) | `PilotCommand` (throttle, roll, pitch, yaw) | held keys | `keys_to_command(held_keys, previous)` |
-| User interface: control law (`control/manual.py`) | `ControlInput` ($U_1 \dots U_4$) | `PilotCommand`, state, parameters | `command_to_control(cmd, state, params)`, called by the engine |
-| User interface: settings panel (`ui/config_panel.py`) | `HexacopterParams`, `SimulationConfig`, Start/Stop/Reset | typed values | `parse_values(texts)`, `EngineControls` |
-| Real-time engine (`simulator/engine.py`) | state, history, timing | parameters, configuration, pilot command | `start()`, `stop()`, `reset(params, config)`, `set_pilot_command(cmd)`, `snapshot()`, `history`, `timing_stats()` |
-| Simulator (`simulator/step.py`) | next state | state, `ControlInput`, parameters, `dt`, method | `simulate_step(state, control, params, dt, method)` |
-| Visualization (`visualization/app.py`) | the window | everything above, read only | `run(engine, params, config)` |
+|-------------------|---------------------|--------------------|----------------------------------------|
+| Keyboard (`manual.py`) | `PilotCommand` (throttle, roll, pitch, yaw) | held keys | `keys_to_command(held_keys, previous)` |
+| Manual control law (`manual.py`) | `ControlInput` ($U_1 \dots U_4$) | `PilotCommand`, state, parameters | `command_to_control(cmd, state, params)`, called by the engine |
+| Settings panel (`config_panel`) | parameters and configuration (objects), Start/Stop/Reset | typed values | `parse_values(texts)`, `EngineControls` |
+| Real-time engine (`engine.py`) | state, history, timing | parameters, configuration, pilot command | `start()`, `stop()`, `reset(params, config)`, `set_pilot_command(cmd)`, `snapshot()`, `history`, `timing_stats()` |
+| Simulator (`step.py`) | next state | state, `ControlInput`, parameters, `dt`, method | `simulate_step(state, control, params, dt, method)` |
+| Visualization (`app.py`) | the window | everything above, read only | `run(engine, params, config)` |
 
 The interaction during a flight:
 
