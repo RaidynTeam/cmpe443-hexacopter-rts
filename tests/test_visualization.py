@@ -121,6 +121,52 @@ class HudTests(unittest.TestCase):
         self.assertIn("TIMING (screen)", text)
 
 
+class HudModeAndAlarmTests(unittest.TestCase):
+    def test_mode_line_manual(self):
+        text = hud.format_mode(SimulationConfig(control_mode="manual", integrator="rk4"))
+        self.assertEqual(text, "MODE MANUAL | RK4")
+        self.assertNotIn("TARGET", text)
+
+    def test_mode_line_auto_shows_target(self):
+        config = SimulationConfig(control_mode="auto", integrator="euler",
+                                  target_position=(10.0, -2.5, 5.0))
+        self.assertEqual(hud.format_mode(config),
+                         "MODE AUTO | EULER | TARGET +10.0 -2.5 +5.0 m")
+
+    def test_mode_line_fits_the_osd_box(self):
+        # The OSD box is sized once from the first text, so the longest mode line
+        # (targets at the panel limits) must not be wider than the widest OSD line.
+        widest = max(len(line) for line in
+                     hud.format_osd(HexacopterState(), HexacopterParams()).split("\n"))
+        config = SimulationConfig(control_mode="auto", integrator="euler",
+                                  target_position=(-1000.0, -1000.0, 1000.0))
+        self.assertLessEqual(len(hud.format_mode(config)), widest)
+
+    def test_osd_has_mode_line_only_with_config(self):
+        state, params = HexacopterState(), HexacopterParams()
+        self.assertEqual(len(hud.format_osd(state, params).split("\n")), 4)
+        lines = hud.format_osd(state, params, SimulationConfig()).split("\n")
+        self.assertEqual(lines[-1], "MODE MANUAL | RK4")
+
+    def test_miss_percentage(self):
+        self.assertEqual(hud.miss_percentage({}), 0.0)                       # before cycle 1
+        self.assertEqual(hud.miss_percentage(dict(cycles=0, deadline_misses=0)), 0.0)
+        self.assertAlmostEqual(hud.miss_percentage(dict(cycles=1000, deadline_misses=19)), 1.9)
+
+    def test_alarm_above_one_percent(self):
+        self.assertFalse(hud.timing_alarm(dict(cycles=1000, deadline_misses=10)))   # exactly 1 %
+        self.assertTrue(hud.timing_alarm(dict(cycles=1000, deadline_misses=11)))    # 1.1 %
+        self.assertFalse(hud.timing_alarm(dict(cycles=0, deadline_misses=0)))
+        self.assertTrue(hud.timing_alarm(dict(cycles=100, deadline_misses=3), limit=2.0))
+
+    def test_timing_text_shows_miss_rate(self):
+        text = hud.format_timing(dict(cycles=1000, deadline_misses=19))
+        self.assertIn("miss rate     1.90 %", text)
+        lines = {line[:9]: line for line in text.split("\n")}
+        # the number ends in the same column as the misses and cycles counts
+        self.assertEqual(len(lines["miss rate"].removesuffix(" %")), len(lines["cycles   "]))
+
+
 class ScreenTimerTests(unittest.TestCase):
     def test_releases_on_a_fixed_grid(self):
         timer = hud.ScreenTimer(0.05)
