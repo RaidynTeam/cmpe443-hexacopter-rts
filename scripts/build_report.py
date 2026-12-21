@@ -51,8 +51,9 @@ OUTLINE = [
     ("file", "conclusion.md", "Furkan", "Conclusion"),
 ]
 
-# Table of contents as a Word field, placed after the title page. Word fills it when the
-# file is opened (updateFields, see finish_docx) or with F9.
+# Table of contents as a Word field, placed after the title page. If Microsoft Word is
+# installed (and pywin32), fill_with_word() fills it; otherwise Word asks to update it when
+# the file is opened, or press F9.
 TOC = """
 ```{=openxml}
 <w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p>
@@ -116,8 +117,9 @@ def appendix() -> str:
     return "\n".join(parts)
 
 
-def build() -> list[str]:
-    """Write the .docx file. Returns the missing section files."""
+def build() -> tuple[list[str], int | None]:
+    """Write the .docx file. Returns the missing section files and the page count
+    (None if Word was not available to fill the table of contents)."""
     title = (SECTIONS / "title.md").read_text(encoding="utf-8")
     pieces, missing, level = [title, TOC], [], 1
     for entry in OUTLINE:
@@ -139,7 +141,10 @@ def build() -> list[str]:
         markdown, "docx", format="markdown", outputfile=str(OUTPUT),
         extra_args=["--number-sections", f"--resource-path={SECTIONS}"])
     finish_docx(OUTPUT)
-    return missing
+    pages = fill_with_word(OUTPUT)
+    if pages is None:
+        ask_word_to_update(OUTPUT)
+    return missing, pages
 
 
 def finish_docx(path: Path) -> None:
@@ -147,8 +152,7 @@ def finish_docx(path: Path) -> None:
 
     * every chapter (Heading 1) starts on a new page;
     * code (the *Tok character styles of the code blocks) is 8 pt;
-    * tables get thin grid lines;
-    * Word updates the table of contents when the file is opened.
+    * tables get thin grid lines.
     """
     with zipfile.ZipFile(path) as z:
         files = {name: z.read(name) for name in z.namelist()}
@@ -169,18 +173,66 @@ def finish_docx(path: Path) -> None:
     styles = re.sub(r'(<w:style [^>]*w:styleId="Table".*?<w:tblPr>)',
                     rf"\1<w:tblBorders>{borders}</w:tblBorders>", styles, count=1, flags=re.S)
     files["word/styles.xml"] = styles.encode("utf-8")
-    settings = files["word/settings.xml"].decode("utf-8")
-    if "updateFields" not in settings:
-        settings = settings.replace("</w:settings>", '<w:updateFields w:val="true" /></w:settings>')
-    files["word/settings.xml"] = settings.encode("utf-8")
+    _write_zip(path, files)
+
+
+def _write_zip(path: Path, files: dict[str, bytes]) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for name, data in files.items():
             z.writestr(name, data)
 
 
+def fill_with_word(path: Path) -> int | None:
+    """Open the file in Microsoft Word, update the table of contents and save it.
+
+    Needs Windows, Word and pywin32 (pip install pywin32, optional). Returns the page
+    count, or None if Word cannot be used; the file is then left as pandoc wrote it.
+    """
+    try:
+        import pythoncom
+        import win32com.client
+    except ImportError:
+        return None
+    pythoncom.CoInitialize()
+    word = None
+    try:
+        word = win32com.client.DispatchEx("Word.Application")  # own instance, not the user's
+        word.Visible = False
+        word.DisplayAlerts = 0
+        doc = word.Documents.Open(str(path.resolve()), False, False)
+        for toc in doc.TablesOfContents:
+            toc.Update()
+        pages = doc.ComputeStatistics(2)  # wdStatisticPages
+        doc.Save()
+        doc.Close(0)
+        return pages
+    except Exception as exc:  # Word missing or failed: keep the pandoc file
+        print(f"Word could not update the table of contents ({exc})")
+        return None
+    finally:
+        if word is not None:
+            word.Quit()
+        pythoncom.CoUninitialize()
+
+
+def ask_word_to_update(path: Path) -> None:
+    """Without Word here: make Word ask to update the table of contents when it opens the file."""
+    with zipfile.ZipFile(path) as z:
+        files = {name: z.read(name) for name in z.namelist()}
+    settings = files["word/settings.xml"].decode("utf-8")
+    if "updateFields" not in settings:
+        settings = settings.replace("</w:settings>", '<w:updateFields w:val="true" /></w:settings>')
+    files["word/settings.xml"] = settings.encode("utf-8")
+    _write_zip(path, files)
+
+
 if __name__ == "__main__":
-    missing_files = build()
+    missing_files, page_count = build()
     print(f"wrote {OUTPUT.relative_to(ROOT)}")
+    if page_count is None:
+        print("Table of contents not filled (no Word/pywin32 here): press F9 in Word.")
+    else:
+        print(f"Table of contents filled by Word, {page_count} pages.")
     if missing_files:
         print(f"{len(missing_files)} sections are still TODO pages:")
         for item in missing_files:

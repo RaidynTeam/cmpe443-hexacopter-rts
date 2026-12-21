@@ -4,3 +4,5 @@ pytest>=7.0
 pyinstaller>=6.0
 matplotlib>=3.8
 pypandoc_binary>=1.13
+# Optional, Windows with Microsoft Word: lets scripts/build_report.py fill the table of contents.
+# pywin32>=306
