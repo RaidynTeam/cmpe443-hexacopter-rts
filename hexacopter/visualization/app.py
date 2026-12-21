@@ -229,7 +229,9 @@ def run(engine, params, config, *, start: bool = False) -> None:
     osd_text = _hud_text((0, window.top.y - 0.02), origin=(0, 0.5), scale=0.8)
     timing_text = _hud_text((window.top_right.x - 0.25, window.top_right.y - 0.02))
     table_text = _hud_text((window.bottom_left.x + 0.02, window.bottom_left.y + 0.25), scale=0.6)
-    Text("+", font=FONT, origin=(0, 0), scale=1.5, color=color.rgba32(255, 255, 255, 180))
+    # z = 2: behind the settings panel's background (z = 1), so the cross does not
+    # cover the panel's Stop button while the panel is open.
+    Text("+", font=FONT, origin=(0, 0), scale=1.5, z=2, color=color.rgba32(255, 255, 255, 180))
     status_text = _hud_text((0, -0.46), origin=(0, 0), scale=0.7)
 
     # Settings panel with Start/Stop/Reset (Tab opens/closes it). Owner: UI (Ekrem).
@@ -295,9 +297,10 @@ def run(engine, params, config, *, start: bool = False) -> None:
             cloud.z = frames.wrap_around(cloud.base[1] + WIND[1] * t, cz, CLOUD_EXTENT)
 
         stats = engine.timing_stats()
-        osd_text.text = hud.format_osd(state, current_params)
+        osd_text.text = hud.format_osd(state, current_params, current_config)
         params_text.text = hud.format_parameters(current_params, current_config)
         timing_text.text = hud.format_timing(stats, timer.stats())
+        timing_text.color = color.rgb32(255, 90, 90) if hud.timing_alarm(stats) else color.white
         table_text.text = hud.format_history_table(engine.history.snapshot())
         if last["start_error"]:
             status_text.text = "Could not start: " + last["start_error"]

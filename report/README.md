@@ -29,11 +29,11 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 | | 4.2 Simulator implementation | `simulator_implementation.md` | Furkan | done |
 | | 4.3 Real-time engine | `engine_implementation.md` | Selver | **missing** |
 | | 4.4 PID controller | `pid_controller.md` | Selver | **missing** |
-| | 4.5 Visualization | `visualization_design_and_implementation.md` | Kerem | done (contains the visualization tests too, see below) |
+| | 4.5 Visualization | `visualization_design_and_implementation.md` | Kerem | done |
 | | 4.6 User interface and keyboard control | `user_interface.md` | Ekrem | done |
 | 5 Description of testing | 5.1 Simulator tests | `simulator_testing.md` | Furkan | done |
 | | 5.2 Engine tests and timing analysis | `engine_timing_analysis.md` | Selver | **missing** |
-| | 5.3 Visualization tests | `visualization_testing.md` | Kerem | **missing** (now inside 4.5) |
+| | 5.3 Visualization tests | `visualization_testing.md` | Kerem | done |
 | | 5.4 User interface tests | `user_interface_testing.md` | Ekrem | done |
 | | 5.5 Integration and integrated testing | `integrated_testing.md` | Selver, with everyone | **missing** |
 | 6 Instruction to a user | | `user_guide.md` | Ekrem (use, key map); Selver (installation, Windows build) | draft (Ekrem's part done; installation and auto mode are TODO for Selver) |
