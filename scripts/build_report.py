@@ -36,7 +36,7 @@ OUTLINE = [
     ("file", "conceptual_design.md", "Furkan", "Conceptual Design"),
     ("chapter", "Description of the Program Implementation"),
     ("file", "mathematical_model.md", "Furkan", "Mathematical Model"),
-    ("file", "simulator_implementation_and_testing.md", "Furkan", "Simulator Implementation"),
+    ("file", "simulator_implementation.md", "Furkan", "Simulator Implementation"),
     ("file", "engine_implementation.md", "Selver", "Real-Time Engine"),
     ("file", "pid_controller.md", "Selver", "PID Controller"),
     ("file", "visualization_design_and_implementation.md", "Kerem", "Visualization"),

@@ -26,12 +26,12 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 | 2 Task definition | | `task_definition.md` | Furkan | draft (PyInstaller build is TODO) |
 | 3 Conceptual design | | `conceptual_design.md` | Furkan (Selver reviews and adds the final timing) | draft |
 | 4 Description of the program implementation | 4.1 Mathematical model | `mathematical_model.md` | Furkan | done |
-| | 4.2 Simulator implementation | `simulator_implementation_and_testing.md` | Furkan | done (contains the simulator tests too, see below) |
+| | 4.2 Simulator implementation | `simulator_implementation.md` | Furkan | done |
 | | 4.3 Real-time engine | `engine_implementation.md` | Selver | **missing** |
 | | 4.4 PID controller | `pid_controller.md` | Selver | **missing** |
 | | 4.5 Visualization | `visualization_design_and_implementation.md` | Kerem | done (contains the visualization tests too, see below) |
 | | 4.6 User interface and keyboard control | `user_interface.md` | Ekrem | **missing** |
-| 5 Description of testing | 5.1 Simulator tests | `simulator_testing.md` | Furkan | **missing** (now inside 4.2) |
+| 5 Description of testing | 5.1 Simulator tests | `simulator_testing.md` | Furkan | done |
 | | 5.2 Engine tests and timing analysis | `engine_timing_analysis.md` | Selver | **missing** |
 | | 5.3 Visualization tests | `visualization_testing.md` | Kerem | **missing** (now inside 4.5) |
 | | 5.4 User interface tests | `user_interface_testing.md` | Ekrem | **missing** |
@@ -52,7 +52,6 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 | `user_interface.md` | Ekrem | Settings panel and keyboard control: design, `keys_to_command`, `command_to_control` (angle mode, altitude hold), gains |
 | `user_interface_testing.md` | Ekrem | `tests/test_manual.py`, `tests/test_ui.py`, manual flight and panel tests, `manual_flight.png`, `config_panel.png` |
 | `user_guide.md` | Ekrem + Selver | Installation and start on Windows, the panel, the key map, error messages |
-| `simulator_testing.md` | Furkan | Move "Tests", "Euler and RK4 comparison" and "Execution time" out of `simulator_implementation_and_testing.md` |
 | `visualization_testing.md` | Kerem | Move "Testing" out of `visualization_design_and_implementation.md` |
 
 ## Rules for section files
@@ -76,6 +75,6 @@ Status: **done** = complete, **draft** = written but numbers or parts still TODO
 |---|---|---|
 | `architecture_data_flow.png` | `scripts/draw_report_diagrams.py` | 3 Conceptual design |
 | `threads_and_periods.png` | `scripts/draw_report_diagrams.py` | 3 Conceptual design |
-| `integrator_error.png` | `scripts/compare_integrators.py` | 4.2 / 5.1 |
+| `integrator_error.png` | `scripts/compare_integrators.py` | 5.1 |
 | `visualization_fake_circle.png`, `visualization_real_engine_hover.png` | screenshots (Kerem) | 4.5 |
 | `manual_flight.png`, `config_panel.png` | screenshots (Ekrem) | 4.6 / 5.4 (not yet referenced) |
