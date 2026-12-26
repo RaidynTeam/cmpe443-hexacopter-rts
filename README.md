@@ -2,7 +2,7 @@
 
 CMPE443 Real-Time Systems Design, Fall 2026 term project.
 
-Team: Furkan Nişancı, Selver Kıska, Kerem Boylu, Ekrem Cantürk
+Team: Furkan Nişancı, Selver Kıskaç, Kerem Boylu, Ekrem Cantürk
 
 A real-time system for manual (keyboard) control of a simulated hexacopter,
 with a first-person-view 3D scene, and an automatic PID controller (bonus).
